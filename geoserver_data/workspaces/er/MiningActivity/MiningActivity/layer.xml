@@ -1,7 +1,0 @@
-<layer>
-  <name>MiningActivity</name>
-  <id>LayerInfoImpl-er-MiningActivity</id>
-  <type>VECTOR</type>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-er-MiningActivity</id></resource>
-  <enabled>true</enabled>
-</layer>

@@ -1,6 +1,0 @@
-<exceptionTranslation>
-  <id>19d5f21c:1a234bb4ccf:-7fe8</id>
-  <name>exception</name>
-  <className>org.geoserver.security.filter.GeoServerExceptionTranslationFilter</className>
-  <accessDeniedErrorPage>/accessDenied.html</accessDeniedErrorPage>
-</exceptionTranslation>

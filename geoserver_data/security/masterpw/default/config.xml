@@ -1,9 +1,0 @@
-<aesGcmUrlProvider>
-  <id>19d5f21c:1a234bb4ccf:-7ff6</id>
-  <name>default</name>
-  <className>org.geoserver.security.password.URLMasterPasswordProvider</className>
-  <readOnly>false</readOnly>
-  <loginEnabled>false</loginEnabled>
-  <url>file:passwd</url>
-  <encrypting>true</encrypting>
-</aesGcmUrlProvider>

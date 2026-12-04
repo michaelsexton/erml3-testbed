@@ -1,5 +1,0 @@
-<rememberMeAuthentication>
-  <id>19d5f21c:1a234bb4ccf:-7fec</id>
-  <name>rememberme</name>
-  <className>org.geoserver.security.filter.GeoServerRememberMeAuthenticationFilter</className>
-</rememberMeAuthentication>

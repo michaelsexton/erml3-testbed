@@ -1,0 +1,124 @@
+{
+  "description": "Terms for ERML 3.0 and GeoSciML properties that have no community vocabulary. They are made for the test bed, live under example.org, and are labelled synthetic in the UI; some carry the classes of a Geoscience Australia source. A real deployment would point these properties at a community vocabulary.",
+  "base": "http://example.org/erml3-test/vocab/",
+  "schemes": [
+    {
+      "id": "commodity-importance",
+      "title": "Commodity importance (test bed)",
+      "description": "How much a commodity contributes to an occurrence, in the four classes of the Geoscience Australia deposit compilation (eCat 149917, Appendix A). Used by er:commodityImportance.",
+      "concepts": [
+        { "slug": "major-or-co-product", "label": "major or co-product", "definition": "A commodity that is a major product or a co-product of the occurrence (compilation column \"Major/co-products\")." },
+        { "slug": "by-product", "label": "known by-product (10-20%)", "definition": "A known by-product in the 10-20% class of the compilation (column \"Known by-products (10-20%)\")." },
+        { "slug": "minor-by-product", "label": "known by-product (<10%)", "definition": "A known by-product in the less-than-10% class of the compilation (column \"Known by-products (<10%)\")." },
+        { "slug": "potential-by-product", "label": "potential by-product", "definition": "A commodity that could be recovered as a by-product but is not known to be (compilation column \"Potential by-products\")." }
+      ]
+    },
+    {
+      "id": "geologic-relationship",
+      "title": "Geologic relationship (test bed)",
+      "description": "How a mineral occurrence relates to another geologic feature. Used by gsmle:GeologicFeatureRelation/gsmle:relationship, for which GeoSciML names no vocabulary.",
+      "concepts": [
+        { "slug": "hosted-by", "label": "hosted by", "definition": "The mineralisation lies within the target unit (a host rock)." },
+        { "slug": "associated-with", "label": "associated with", "definition": "The target unit is spatially or genetically associated with the mineralisation, without hosting it." },
+        { "slug": "located-in", "label": "located in", "definition": "The occurrence lies within the target geological province or region." }
+      ]
+    },
+    {
+      "id": "mineral-system-association",
+      "title": "Mineral system association (test bed)",
+      "description": "How the resources of a mineral system relate to it. Used by er:MineralSystem/er:associationType.",
+      "concepts": [
+        { "slug": "genetic", "label": "genetic", "definition": "The resources formed from the processes of the mineral system." },
+        { "slug": "spatial", "label": "spatial", "definition": "The resources lie within the footprint of the mineral system; a genetic link is inferred but not shown." }
+      ]
+    },
+    {
+      "id": "product",
+      "title": "Mine product (test bed)",
+      "description": "Products of mining and processing, including the products named in the Geoscience Australia processing plants layer (ama:ProcessingPlants). Used by er:Product/er:product.",
+      "concepts": [
+        { "slug": "run-of-mine-ore", "label": "run-of-mine ore", "definition": "Ore as it leaves the mine, before processing." },
+        { "slug": "gold-dore", "label": "gold doré", "definition": "Semi-pure gold-silver alloy poured at the mine for refining." },
+        { "slug": "copper-concentrate", "label": "copper concentrate", "definition": "Flotation concentrate of copper sulfide minerals." },
+        { "slug": "zinc-concentrate", "label": "zinc concentrate", "definition": "Flotation concentrate of sphalerite." },
+        { "slug": "lead-concentrate", "label": "lead concentrate", "definition": "Flotation concentrate of galena, usually carrying silver." },
+        { "slug": "nickel-concentrate", "label": "nickel concentrate", "definition": "Flotation concentrate of pentlandite and associated sulfides." },
+        { "slug": "uranium-oxide-concentrate", "label": "uranium oxide concentrate", "definition": "Uranium oxide (U3O8) precipitated from leach solution; yellowcake." },
+        { "slug": "iron-ore-fines", "label": "iron ore fines", "definition": "Crushed and screened iron ore finer than 6.3 mm." },
+        { "slug": "iron-ore-lump", "label": "iron ore lump", "definition": "Crushed and screened iron ore between 6.3 and 31.5 mm." },
+        { "slug": "manganese-lump", "label": "manganese lump", "definition": "Washed and screened manganese oxide ore." },
+        { "slug": "spodumene-concentrate", "label": "spodumene concentrate", "definition": "Dense-media and flotation concentrate of spodumene, sold on its Li2O content." },
+        { "slug": "tantalum-concentrate", "label": "tantalum concentrate", "definition": "Gravity concentrate of tantalite." },
+        { "slug": "bauxite", "label": "bauxite", "definition": "Washed and screened bauxite shipped for alumina refining." },
+        { "slug": "ilmenite-concentrate", "label": "ilmenite concentrate", "definition": "Magnetic fraction of a heavy mineral concentrate." },
+        { "slug": "zircon-concentrate", "label": "zircon concentrate", "definition": "Non-magnetic, non-conductive fraction of a heavy mineral concentrate." },
+        { "slug": "thermal-coal", "label": "thermal coal", "definition": "Coal sold for power generation." },
+        { "slug": "metallurgical-coal", "label": "metallurgical coal", "definition": "Coking coal sold for steel making." },
+        { "slug": "molybdenite-concentrate", "label": "molybdenite concentrate", "definition": "Flotation concentrate of molybdenite separated from copper concentrate." },
+        { "slug": "alumina", "label": "alumina", "definition": "Alumina, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "aluminium", "label": "aluminium", "definition": "Aluminium, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "ore-concentrates", "label": "ore concentrates", "definition": "Ore concentrates, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "cobalt", "label": "cobalt", "definition": "Cobalt, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "nickel", "label": "nickel", "definition": "Nickel, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "lithium-hydroxide", "label": "lithium hydroxide", "definition": "Lithium hydroxide, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "manganese", "label": "manganese", "definition": "Manganese, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "nickel-cobalt-matte", "label": "nickel-cobalt matte", "definition": "Nickel-cobalt matte, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "nickel-sulfate", "label": "nickel sulfate", "definition": "Nickel sulfate, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "copper", "label": "copper", "definition": "Copper, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "zinc", "label": "zinc", "definition": "Zinc, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "triuranium-octoxide", "label": "triuranium octoxide", "definition": "Triuranium octoxide, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "copper-cathode", "label": "copper cathode", "definition": "Copper cathode, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "gold", "label": "gold", "definition": "Gold, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "silver", "label": "silver", "definition": "Silver, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "green-iron", "label": "green iron", "definition": "Green iron, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "iron-pellets", "label": "iron pellets", "definition": "Iron pellets, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "phosphorus-pentoxide", "label": "phosphorus pentoxide", "definition": "Phosphorus pentoxide, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "rare-earth-concentrates", "label": "rare earth concentrates", "definition": "Rare earth concentrates, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "ammonium-sulfate", "label": "ammonium sulfate", "definition": "Ammonium sulfate, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "ilmenite", "label": "ilmenite", "definition": "Ilmenite, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "rutile", "label": "rutile", "definition": "Rutile, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "zircon", "label": "zircon", "definition": "Zircon, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "magnesium-oxide", "label": "magnesium oxide", "definition": "Magnesium oxide, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "cobalt-sulfate", "label": "cobalt sulfate", "definition": "Cobalt sulfate, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "zirconia", "label": "zirconia", "definition": "Zirconia, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "tin", "label": "tin", "definition": "Tin, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "ndpr-equivalent", "label": "NdPr equivalent", "definition": "NdPr equivalent, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "rare-earth-oxides", "label": "rare earth oxides", "definition": "Rare earth oxides, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "phosphoric-acid", "label": "phosphoric acid", "definition": "Phosphoric acid, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "purified-spherical-graphite", "label": "purified spherical graphite", "definition": "Purified spherical graphite, as named among the products of a processing plant (Geoscience Australia processing plants layer)." },
+        { "slug": "mine-production", "label": "mine production", "definition": "Production reported for a mining activity, with no product named (Geoscience Australia ERML 2.0 er:MiningActivity)." }
+      ]
+    },
+    {
+      "id": "relation-role",
+      "title": "Relation role (test bed)",
+      "description": "The role a related geologic feature plays for a mineral occurrence, with the timing classes of the Geoscience Australia deposit compilation for associated igneous rocks. Used by gsmle:GeologicFeatureRelation/gsmle:targetRole.",
+      "concepts": [
+        { "slug": "host-unit", "label": "host unit", "definition": "A stratigraphic or lithodemic unit that hosts the mineralisation." },
+        { "slug": "associated-igneous-unit", "label": "associated igneous unit", "definition": "An igneous unit associated with the mineralisation; timing relative to it unknown or uncertain." },
+        { "slug": "pre-ore-igneous-unit", "label": "pre-ore igneous unit", "definition": "An associated igneous unit that formed before the mineralisation.", "broader": "associated-igneous-unit" },
+        { "slug": "pre-to-syn-ore-igneous-unit", "label": "pre- to syn-ore igneous unit", "definition": "An associated igneous unit that formed before or during the mineralisation.", "broader": "associated-igneous-unit" },
+        { "slug": "syn-ore-igneous-unit", "label": "syn-ore igneous unit", "definition": "An associated igneous unit that formed during the mineralisation.", "broader": "associated-igneous-unit" },
+        { "slug": "post-ore-igneous-unit", "label": "post-ore igneous unit", "definition": "An associated igneous unit that formed after the mineralisation.", "broader": "associated-igneous-unit" },
+        { "slug": "geological-province", "label": "geological province", "definition": "A geological province, subprovince or basin that contains the occurrence." }
+      ]
+    },
+    {
+      "id": "waste-type",
+      "title": "Mining waste type (test bed)",
+      "description": "Kinds of waste produced by mining and processing, including the waste types of the Geoscience Australia mine waste layer (ama:MineWaste). Used by er:MiningWaste/er:wasteType.",
+      "concepts": [
+        { "slug": "waste-rock", "label": "waste rock", "definition": "Rock removed to reach ore that is below cut-off grade.", "broader": "wastes-from-mineral-excavation" },
+        { "slug": "overburden", "label": "overburden", "definition": "Soil and weathered rock stripped above a deposit.", "broader": "wastes-from-mineral-excavation" },
+        { "slug": "tailings", "label": "tailings", "definition": "Finely ground residue left after the valuable minerals have been extracted from ore." },
+        { "slug": "coarse-reject", "label": "coarse reject", "definition": "Coarse material rejected by washing or screening, typically in coal and iron ore preparation.", "broader": "general-mine-waste" },
+        { "slug": "wastes-from-mineral-excavation", "label": "wastes from mineral excavation", "definition": "Rock and soil removed to reach or extract ore (Geoscience Australia waste type)." },
+        { "slug": "general-mine-waste", "label": "general mine waste", "definition": "Mine waste not assigned to a more specific type (Geoscience Australia waste type)." },
+        { "slug": "leach-residues", "label": "leach residues", "definition": "Solid residue left after leaching ore or concentrate (Geoscience Australia waste type)." },
+        { "slug": "slag", "label": "slag", "definition": "Glassy residue of smelting (Geoscience Australia waste type)." },
+        { "slug": "milling-waste", "label": "milling", "definition": "Waste from crushing and grinding ore (Geoscience Australia waste type \"milling\")." },
+        { "slug": "wash-tailings", "label": "wash tailings", "definition": "Fine residue from washing ore or alluvial material (Geoscience Australia waste type).", "broader": "tailings" }
+      ]
+    }
+  ]
+}

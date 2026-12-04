@@ -1,11 +1,12 @@
 :host {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   height: 100vh;
   overflow: hidden;
 }
 
 .banner {
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -25,6 +26,7 @@
 }
 
 .menubar {
+  grid-row: 2;
   display: flex;
   justify-content: space-between;
   background: linear-gradient(90deg, var(--cgi-indigo), var(--cgi-purple));
@@ -47,6 +49,7 @@
 }
 
 .body {
+  grid-row: 4;  /* explicit rows: the notice (row 3) is optional */
   display: grid;
   grid-template-columns: 0 1fr 0;
   min-height: 0;
@@ -55,7 +58,10 @@
   &.left-open.right-open { grid-template-columns: var(--left-w) 1fr var(--right-w); }
 }
 
-.map-area { grid-column: 2; position: relative; min-width: 0; min-height: 0; }
+.map-area { grid-column: 2; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.map-wrap { position: relative; flex: 1; min-height: 0; }
+.strip-wrap { flex: none; border-top: 1px solid var(--line-strong); background: #fff; }
+.strip-open { position: absolute; right: 0.6rem; bottom: 1.8rem; z-index: 2; }
 
 .pane {
   overflow-y: auto;
@@ -63,14 +69,16 @@
   background: var(--pane-bg);
   min-height: 0;
   &.left { grid-column: 1; border-right: 1px solid var(--line-strong); }
-  &.right { grid-column: 3; border-left: 1px solid var(--line-strong); }
+  &.right { grid-column: 3; border-left: 1px solid var(--line-strong); overflow-x: hidden; }
 }
 
 .footer {
+  grid-row: 5;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   min-height: 2rem;
+  .foot-note { color: rgba(255, 255, 255, 0.75); font-size: 0.75rem; }
   padding: 0.2rem 1rem;
   background: var(--cgi-indigo);
 
@@ -87,4 +95,18 @@
     &:hover { opacity: 1; }
     &:focus-visible { outline: 2px solid var(--cgi-cream); outline-offset: 3px; border-radius: 2px; }
   }
+}
+
+.notice {
+  grid-row: 3;
+  background: #fff4d6;
+  border-bottom: 1px solid #f0d58a;
+  color: #4a3b00;
+  font-size: 0.82rem;
+  padding: 0.35rem 1rem;
+  code { font-size: 0.78rem; }
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  .btn { margin-left: auto; }
 }

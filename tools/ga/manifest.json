@@ -1,0 +1,26 @@
+{
+  "description": "Geoscience Australia sources of the ERML 3.0 test bed dataset, harvested by tools/harvest_ga.py.",
+  "attribution": "© Commonwealth of Australia (Geoscience Australia)",
+  "licence": "CC BY 4.0",
+  "harvested": "2026-12-04",
+  "compilation": {
+    "ecat": "149917",
+    "pid": "https://pid.geoscience.gov.au/dataset/ga/149917",
+    "title": "Geological setting, age and endowment of major Australian mineral deposits - a compilation (2024 update)",
+    "files": {
+      "deposits": "https://d28rz98at9flks.cloudfront.net/149917/149917_01_1.xlsx",
+      "provinces": "https://d28rz98at9flks.cloudfront.net/149917/149917_02_0.xlsx",
+      "classification": "https://d28rz98at9flks.cloudfront.net/149917/149917_03_0.xlsx",
+      "minerals": "https://d28rz98at9flks.cloudfront.net/149917/149917_04_0.xlsx"
+    }
+  },
+  "supersedes": {
+    "ecat": "145716",
+    "pid": "https://pid.geoscience.gov.au/dataset/ga/145716",
+    "title": "Geological setting, age and endowment of major Australian mineral deposits - a compilation"
+  },
+  "services": {
+    "earthresource": "https://services.ga.gov.au/gis/earthresource/ows",
+    "stratunits": "https://services.ga.gov.au/gis/stratunits/ows"
+  }
+}

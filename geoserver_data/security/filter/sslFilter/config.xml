@@ -1,6 +1,0 @@
-<sslFilter>
-  <id>19d5f21c:1a234bb4ccf:-7fe4</id>
-  <name>sslFilter</name>
-  <className>org.geoserver.security.filter.GeoServerSSLFilter</className>
-  <sslPort>443</sslPort>
-</sslFilter>

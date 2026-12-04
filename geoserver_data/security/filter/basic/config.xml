@@ -1,6 +1,0 @@
-<basicAuthentication>
-  <id>19d5f21c:1a234bb4ccf:-7ff1</id>
-  <name>basic</name>
-  <className>org.geoserver.security.filter.GeoServerBasicAuthenticationFilter</className>
-  <useRememberMe>true</useRememberMe>
-</basicAuthentication>

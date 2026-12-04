@@ -1,6 +1,7 @@
 {
   "name": "erml-testbed",
   "version": "0.0.0",
+  "type": "module",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -17,7 +18,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
-    "ol": "^10.11.0",
+    "maplibre-gl": "^6.18.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

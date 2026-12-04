@@ -6,31 +6,50 @@
 
 <nav class="menubar" aria-label="Main">
   <div class="menu-left">
-    <button type="button" [class.active]="state.leftPane() === 'layers'" [attr.aria-pressed]="state.leftPane() === 'layers'"
-            (click)="state.toggleLeft('layers')">Layers</button>
-    <button type="button" [class.active]="state.leftPane() === 'about'" [attr.aria-pressed]="state.leftPane() === 'about'"
-            (click)="state.toggleLeft('about')">About</button>
+    @for (m of menu; track m.key) {
+      <button type="button" [class.active]="state.leftPane() === m.key" [attr.aria-pressed]="state.leftPane() === m.key"
+              (click)="state.toggleLeft(m.key)">{{ m.title }}</button>
+    }
   </div>
   <div class="menu-right">
-    <button type="button" [class.active]="state.areaAnalysisOpen()" [attr.aria-pressed]="state.areaAnalysisOpen()"
-            (click)="state.areaAnalysisOpen.set(true)">Analyse Resources</button>
+    @if (state.selected()) {
+      <button type="button" [class.active]="state.rightPane() === 'info'" (click)="state.toggleRight('info')">Feature</button>
+    }
+    <button type="button" [class.active]="state.analysis()" title="Resource and reserve totals by year for the occurrences on the map"
+            (click)="state.analysis.set({ area: true })">Analyse resources</button>
     <button type="button" [class.active]="state.rightPane() === 'search'" [attr.aria-pressed]="state.rightPane() === 'search'"
-            (click)="state.toggleSearch()">Search</button>
+            (click)="state.toggleRight('search')">Search</button>
   </div>
 </nav>
+
+@if (notice()) {
+  <div class="notice" role="note">
+    <strong>Real and synthetic data.</strong> Most features are Geoscience Australia data mapped to ERML 3.0
+    (© Commonwealth of Australia, CC BY 4.0); the rest are invented to fill what GA leaves empty and are tagged
+    <span class="tag syn">synthetic</span>. Vocabulary terms are CGI, EarthResourceML and ICS, with a few test bed schemes.
+    <button type="button" class="btn small" (click)="notice.set(false)" aria-label="Dismiss">×</button>
+  </div>
+}
 
 <main class="body" [class.left-open]="state.leftPane()" [class.right-open]="state.rightPane()">
   @if (state.leftPane()) {
     <aside class="pane left">
       @switch (state.leftPane()) {
-        @case ('layers') { <app-layers-panel /> }
+        @case ('explore') { <app-explore-panel /> }
+        @case ('model') { <app-model-panel /> }
+        @case ('vocab') { <app-vocab-panel /> }
         @case ('about') { <app-about-panel /> }
       }
     </aside>
   }
 
   <section class="map-area">
-    <app-map-view />
+    <div class="map-wrap"><app-map-view /></div>
+    @if (state.timeline()) {
+      <app-time-chart class="strip-wrap" />
+    } @else {
+      <button type="button" class="btn strip-open" (click)="state.timeline.set(true)">▴ ICS chart</button>
+    }
   </section>
 
   @if (state.rightPane()) {
@@ -43,11 +62,14 @@
   }
 </main>
 
-@if (state.areaAnalysisOpen()) {
-  <app-area-analysis (closed)="state.areaAnalysisOpen.set(false)" />
+@if (state.analysis(); as request) {
+  @defer (on immediate) {
+    <app-resource-analysis [request]="request" (closed)="state.analysis.set(null)" />
+  }
 }
 
 <footer class="footer">
+  <span class="foot-note">ERML 3.0 JSON → GML in the browser · CGI vocabularies · ICS chart</span>
   <a class="powered" href="https://earthresourceml.org/" target="_blank" rel="noopener noreferrer"
      title="EarthResourceML website (opens in a new tab)">
     <span>Powered by</span>

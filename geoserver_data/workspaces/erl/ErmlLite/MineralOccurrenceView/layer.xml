@@ -1,9 +1,0 @@
-<layer>
-  <name>MineralOccurrenceView</name>
-  <id>LayerInfoImpl-erl-MineralOccurrenceView</id>
-  <type>VECTOR</type>
-  <defaultStyle><id>StyleInfoImpl-19d5f21c:1a234bb4ccf:-8000</id></defaultStyle>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-erl-MineralOccurrenceView</id></resource>
-  <advertised>true</advertised>
-  <enabled>true</enabled>
-</layer>

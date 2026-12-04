@@ -1,6 +1,0 @@
-<usernamePassword>
-  <id>19d5f21c:1a234bb4ccf:-7fe6</id>
-  <name>default</name>
-  <className>org.geoserver.security.auth.UsernamePasswordAuthenticationProvider</className>
-  <userGroupServiceName>default</userGroupServiceName>
-</usernamePassword>

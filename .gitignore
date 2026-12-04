@@ -1,13 +1,9 @@
-# local runtime (downloaded JRE + GeoServer) and Python env
-runtime/
-.venv/
-# GeoServer-generated state
-geoserver_data/logs/
-geoserver_data/gwc/
-geoserver_data/app-schema-cache/
-geoserver_data/temp/
-reference/schema-cache/
-
+# schemas imported by the ERML XSDs, fetched by tools/validate-gml.mjs
+.cache/
+# vocabulary sources fetched by tools/build_vocabularies.py --cache
+.vocab-cache/
 
 .DS_Store
 .idea
+__pycache__/
+.ga-cache/

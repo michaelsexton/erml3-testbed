@@ -1,7 +1,0 @@
-<usernamePasswordFilter>
-  <id>19d5f21c:1a234bb4ccf:-7ff0</id>
-  <name>form</name>
-  <className>org.geoserver.security.filter.GeoServerUserNamePasswordAuthenticationFilter</className>
-  <passwordParameterName>password</passwordParameterName>
-  <usernameParameterName>username</usernameParameterName>
-</usernamePasswordFilter>

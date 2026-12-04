@@ -1,0 +1,862 @@
+{
+ "description": "Appendix D of eCat 149917: mineral and alteration-group abbreviations.",
+ "source": "© Commonwealth of Australia (Geoscience Australia), CC BY 4.0",
+ "records": {
+  "minerals": [
+   {
+    "abbreviation": "ab",
+    "mineral": "albite"
+   },
+   {
+    "abbreviation": "act",
+    "mineral": "actinolite"
+   },
+   {
+    "abbreviation": "adu",
+    "mineral": "adularia"
+   },
+   {
+    "abbreviation": "aeg",
+    "mineral": "aegerine"
+   },
+   {
+    "abbreviation": "alc",
+    "mineral": "alloclasite"
+   },
+   {
+    "abbreviation": "all",
+    "mineral": "allanite"
+   },
+   {
+    "abbreviation": "alm",
+    "mineral": "almandine"
+   },
+   {
+    "abbreviation": "alu",
+    "mineral": "alunite"
+   },
+   {
+    "abbreviation": "amp",
+    "mineral": "amphibole"
+   },
+   {
+    "abbreviation": "amz",
+    "mineral": "amazonite"
+   },
+   {
+    "abbreviation": "ana",
+    "mineral": "anatase"
+   },
+   {
+    "abbreviation": "and",
+    "mineral": "andalusite"
+   },
+   {
+    "abbreviation": "anh",
+    "mineral": "anhydrite"
+   },
+   {
+    "abbreviation": "ani",
+    "mineral": "antigorite"
+   },
+   {
+    "abbreviation": "ank",
+    "mineral": "ankerite"
+   },
+   {
+    "abbreviation": "anl",
+    "mineral": "analcime"
+   },
+   {
+    "abbreviation": "ann",
+    "mineral": "annite"
+   },
+   {
+    "abbreviation": "ano",
+    "mineral": "anorthite"
+   },
+   {
+    "abbreviation": "anr",
+    "mineral": "andradite"
+   },
+   {
+    "abbreviation": "anr",
+    "mineral": "andradite"
+   },
+   {
+    "abbreviation": "ant",
+    "mineral": "anthophyllite"
+   },
+   {
+    "abbreviation": "ap",
+    "mineral": "apatite"
+   },
+   {
+    "abbreviation": "apo",
+    "mineral": "apophyllite"
+   },
+   {
+    "abbreviation": "ara",
+    "mineral": "aragonite"
+   },
+   {
+    "abbreviation": "arf",
+    "mineral": "arfvedsonite"
+   },
+   {
+    "abbreviation": "arg",
+    "mineral": "argillic assemblage"
+   },
+   {
+    "abbreviation": "asp",
+    "mineral": "arsenopyrite"
+   },
+   {
+    "abbreviation": "ax",
+    "mineral": "axinite"
+   },
+   {
+    "abbreviation": "bar",
+    "mineral": "barite"
+   },
+   {
+    "abbreviation": "ber",
+    "mineral": "beryl"
+   },
+   {
+    "abbreviation": "bn",
+    "mineral": "bornite"
+   },
+   {
+    "abbreviation": "bou",
+    "mineral": "boulangerite"
+   },
+   {
+    "abbreviation": "brn",
+    "mineral": "brannerite"
+   },
+   {
+    "abbreviation": "bru",
+    "mineral": "brucite"
+   },
+   {
+    "abbreviation": "bt",
+    "mineral": "biotite"
+   },
+   {
+    "abbreviation": "bus",
+    "mineral": "bustamite"
+   },
+   {
+    "abbreviation": "cal",
+    "mineral": "calcite"
+   },
+   {
+    "abbreviation": "car",
+    "mineral": "carbonate"
+   },
+   {
+    "abbreviation": "car (Mg-Fe)",
+    "mineral": "Fe-Mg carbonate"
+   },
+   {
+    "abbreviation": "cas",
+    "mineral": "cassiterite"
+   },
+   {
+    "abbreviation": "cel",
+    "mineral": "celadonite"
+   },
+   {
+    "abbreviation": "cha",
+    "mineral": "chalcedony"
+   },
+   {
+    "abbreviation": "chc",
+    "mineral": "chalcocite"
+   },
+   {
+    "abbreviation": "chl",
+    "mineral": "chlorite"
+   },
+   {
+    "abbreviation": "chn",
+    "mineral": "chondrodite"
+   },
+   {
+    "abbreviation": "chr",
+    "mineral": "chromite"
+   },
+   {
+    "abbreviation": "cht",
+    "mineral": "chert"
+   },
+   {
+    "abbreviation": "cl",
+    "mineral": "clay"
+   },
+   {
+    "abbreviation": "clh",
+    "mineral": "clinohumite"
+   },
+   {
+    "abbreviation": "clz",
+    "mineral": "clinozoisite"
+   },
+   {
+    "abbreviation": "cor",
+    "mineral": "corundum"
+   },
+   {
+    "abbreviation": "cp",
+    "mineral": "chalcopyrite"
+   },
+   {
+    "abbreviation": "cpx",
+    "mineral": "clinopyroxene"
+   },
+   {
+    "abbreviation": "crd",
+    "mineral": "cordierite"
+   },
+   {
+    "abbreviation": "ctd",
+    "mineral": "chloritoid"
+   },
+   {
+    "abbreviation": "cum",
+    "mineral": "cummingtonite"
+   },
+   {
+    "abbreviation": "dan",
+    "mineral": "danburite"
+   },
+   {
+    "abbreviation": "dat",
+    "mineral": "datolite"
+   },
+   {
+    "abbreviation": "dck",
+    "mineral": "dickite"
+   },
+   {
+    "abbreviation": "dnl",
+    "mineral": "danalite"
+   },
+   {
+    "abbreviation": "dol",
+    "mineral": "dolomite"
+   },
+   {
+    "abbreviation": "dp",
+    "mineral": "diopside"
+   },
+   {
+    "abbreviation": "dsp",
+    "mineral": "diaspore"
+   },
+   {
+    "abbreviation": "ep",
+    "mineral": "epidote"
+   },
+   {
+    "abbreviation": "fay",
+    "mineral": "fayalite"
+   },
+   {
+    "abbreviation": "fbu",
+    "mineral": "ferrobustamite"
+   },
+   {
+    "abbreviation": "fch",
+    "mineral": "fuchsite"
+   },
+   {
+    "abbreviation": "fhs",
+    "mineral": "ferrohastingsite"
+   },
+   {
+    "abbreviation": "fl",
+    "mineral": "fluorite"
+   },
+   {
+    "abbreviation": "flb",
+    "mineral": "fluoborite"
+   },
+   {
+    "abbreviation": "fld",
+    "mineral": "feldspar (undifferentiated)"
+   },
+   {
+    "abbreviation": "flu",
+    "mineral": "unspecified Mg, Na and Al fluorid minerals"
+   },
+   {
+    "abbreviation": "flr",
+    "mineral": "florencite"
+   },
+   {
+    "abbreviation": "fo",
+    "mineral": "forsterite"
+   },
+   {
+    "abbreviation": "fpg",
+    "mineral": "ferropargasite"
+   },
+   {
+    "abbreviation": "fpy",
+    "mineral": "ferropyrosmalite"
+   },
+   {
+    "abbreviation": "fsl",
+    "mineral": "ferrosalite"
+   },
+   {
+    "abbreviation": "gah",
+    "mineral": "gahnite"
+   },
+   {
+    "abbreviation": "ged",
+    "mineral": "gedrite"
+   },
+   {
+    "abbreviation": "goe",
+    "mineral": "goethite"
+   },
+   {
+    "abbreviation": "gra",
+    "mineral": "graphite"
+   },
+   {
+    "abbreviation": "grd",
+    "mineral": "grandite"
+   },
+   {
+    "abbreviation": "gro",
+    "mineral": "grossularite"
+   },
+   {
+    "abbreviation": "gru",
+    "mineral": "grünerite"
+   },
+   {
+    "abbreviation": "gt",
+    "mineral": "garnet"
+   },
+   {
+    "abbreviation": "gud",
+    "mineral": "gudmundite"
+   },
+   {
+    "abbreviation": "gyp",
+    "mineral": "gypsum"
+   },
+   {
+    "abbreviation": "hal",
+    "mineral": "halloysite"
+   },
+   {
+    "abbreviation": "hbd",
+    "mineral": "hornblende"
+   },
+   {
+    "abbreviation": "hed",
+    "mineral": "hedenbergite"
+   },
+   {
+    "abbreviation": "hm",
+    "mineral": "hematite"
+   },
+   {
+    "abbreviation": "hnf",
+    "mineral": "hornfels"
+   },
+   {
+    "abbreviation": "hul",
+    "mineral": "hulsite"
+   },
+   {
+    "abbreviation": "hum",
+    "mineral": "humite"
+   },
+   {
+    "abbreviation": "hya",
+    "mineral": "hyalophane"
+   },
+   {
+    "abbreviation": "hyg",
+    "mineral": "hydrogrossular garnet"
+   },
+   {
+    "abbreviation": "il",
+    "mineral": "illite"
+   },
+   {
+    "abbreviation": "ilm",
+    "mineral": "ilmenite"
+   },
+   {
+    "abbreviation": "ilv",
+    "mineral": "ilvaite"
+   },
+   {
+    "abbreviation": "iso",
+    "mineral": "isokite"
+   },
+   {
+    "abbreviation": "jas",
+    "mineral": "jasper"
+   },
+   {
+    "abbreviation": "jo",
+    "mineral": "johannsenite"
+   },
+   {
+    "abbreviation": "kao",
+    "mineral": "kaolinite"
+   },
+   {
+    "abbreviation": "kne",
+    "mineral": "knebelite"
+   },
+   {
+    "abbreviation": "ksp",
+    "mineral": "Potassium feldspar"
+   },
+   {
+    "abbreviation": "kut",
+    "mineral": "kutnahorite"
+   },
+   {
+    "abbreviation": "ky",
+    "mineral": "kyanite"
+   },
+   {
+    "abbreviation": "lau",
+    "mineral": "laumontite"
+   },
+   {
+    "abbreviation": "ldw",
+    "mineral": "ludwigite"
+   },
+   {
+    "abbreviation": "lea",
+    "mineral": "leaching (general dissolution)"
+   },
+   {
+    "abbreviation": "leu",
+    "mineral": "leucoxene"
+   },
+   {
+    "abbreviation": "lm",
+    "mineral": "limonite"
+   },
+   {
+    "abbreviation": "mag",
+    "mineral": "magnesite"
+   },
+   {
+    "abbreviation": "mar",
+    "mineral": "marcasite"
+   },
+   {
+    "abbreviation": "mcl",
+    "mineral": "microcline"
+   },
+   {
+    "abbreviation": "mcu",
+    "mineral": "manganocummintonite"
+   },
+   {
+    "abbreviation": "mic",
+    "mineral": "mica (undifferentiated)"
+   },
+   {
+    "abbreviation": "min",
+    "mineral": "minnesotaite"
+   },
+   {
+    "abbreviation": "mnt",
+    "mineral": "monticellite"
+   },
+   {
+    "abbreviation": "mol",
+    "mineral": "molybdenite"
+   },
+   {
+    "abbreviation": "mon",
+    "mineral": "montmorillonite"
+   },
+   {
+    "abbreviation": "mpy",
+    "mineral": "manganopyrosmalite"
+   },
+   {
+    "abbreviation": "mrg",
+    "mineral": "margarite"
+   },
+   {
+    "abbreviation": "mrt",
+    "mineral": "martite"
+   },
+   {
+    "abbreviation": "mt",
+    "mineral": "magnetite"
+   },
+   {
+    "abbreviation": "mtr",
+    "mineral": "montroseite"
+   },
+   {
+    "abbreviation": "mus",
+    "mineral": "muscovite"
+   },
+   {
+    "abbreviation": "mzn",
+    "mineral": "monazite"
+   },
+   {
+    "abbreviation": "ncr",
+    "mineral": "nacrite"
+   },
+   {
+    "abbreviation": "nor",
+    "mineral": "norbergite"
+   },
+   {
+    "abbreviation": "oam",
+    "mineral": "orthoamphibole"
+   },
+   {
+    "abbreviation": "ol",
+    "mineral": "olivine"
+   },
+   {
+    "abbreviation": "olg",
+    "mineral": "oligoclase"
+   },
+   {
+    "abbreviation": "opx",
+    "mineral": "orthopyroxene"
+   },
+   {
+    "abbreviation": "ort",
+    "mineral": "orthoclase"
+   },
+   {
+    "abbreviation": "pal",
+    "mineral": "paligorskite"
+   },
+   {
+    "abbreviation": "par",
+    "mineral": "paragonite"
+   },
+   {
+    "abbreviation": "pen",
+    "mineral": "pentlandite"
+   },
+   {
+    "abbreviation": "phk",
+    "mineral": "phenakite"
+   },
+   {
+    "abbreviation": "phl",
+    "mineral": "phlogopite"
+   },
+   {
+    "abbreviation": "phn",
+    "mineral": "phengite"
+   },
+   {
+    "abbreviation": "phy",
+    "mineral": "phyllic assemblage"
+   },
+   {
+    "abbreviation": "pl",
+    "mineral": "plagioclase"
+   },
+   {
+    "abbreviation": "po",
+    "mineral": "pyrrhotite"
+   },
+   {
+    "abbreviation": "pot",
+    "mineral": "potassic assemblage"
+   },
+   {
+    "abbreviation": "pre",
+    "mineral": "prehnite"
+   },
+   {
+    "abbreviation": "prg",
+    "mineral": "paragonite"
+   },
+   {
+    "abbreviation": "pro",
+    "mineral": "propylitic assemblage"
+   },
+   {
+    "abbreviation": "pum",
+    "mineral": "pumpellyite"
+   },
+   {
+    "abbreviation": "px",
+    "mineral": "pyroxene"
+   },
+   {
+    "abbreviation": "pxm",
+    "mineral": "pyroxmangite"
+   },
+   {
+    "abbreviation": "py",
+    "mineral": "pyrite"
+   },
+   {
+    "abbreviation": "pyb",
+    "mineral": "pyrobitumen"
+   },
+   {
+    "abbreviation": "pyr",
+    "mineral": "pyrophyllite"
+   },
+   {
+    "abbreviation": "qtz",
+    "mineral": "quartz"
+   },
+   {
+    "abbreviation": "rch",
+    "mineral": "richterite"
+   },
+   {
+    "abbreviation": "rec",
+    "mineral": "rectorite"
+   },
+   {
+    "abbreviation": "rhd",
+    "mineral": "rhodocrosite"
+   },
+   {
+    "abbreviation": "rho",
+    "mineral": "rhodonite"
+   },
+   {
+    "abbreviation": "rie",
+    "mineral": "riebeckite"
+   },
+   {
+    "abbreviation": "rut",
+    "mineral": "rutile"
+   },
+   {
+    "abbreviation": "sal",
+    "mineral": "salite"
+   },
+   {
+    "abbreviation": "sas",
+    "mineral": "sulfarsenide minerals (arsenopyrite, loelingite)"
+   },
+   {
+    "abbreviation": "sch",
+    "mineral": "scheelite"
+   },
+   {
+    "abbreviation": "scp",
+    "mineral": "scapolite"
+   },
+   {
+    "abbreviation": "sel",
+    "mineral": "sellaite"
+   },
+   {
+    "abbreviation": "ser",
+    "mineral": "sericite"
+   },
+   {
+    "abbreviation": "sid",
+    "mineral": "siderite"
+   },
+   {
+    "abbreviation": "sil",
+    "mineral": "silica (undifferentiated)"
+   },
+   {
+    "abbreviation": "skn",
+    "mineral": "skarn mineral (general)"
+   },
+   {
+    "abbreviation": "sl",
+    "mineral": "sphalerite"
+   },
+   {
+    "abbreviation": "slm",
+    "mineral": "sillimanite"
+   },
+   {
+    "abbreviation": "smc",
+    "mineral": "smectite"
+   },
+   {
+    "abbreviation": "sp",
+    "mineral": "spinel"
+   },
+   {
+    "abbreviation": "spe",
+    "mineral": "spessartine"
+   },
+   {
+    "abbreviation": "sph",
+    "mineral": "sphene"
+   },
+   {
+    "abbreviation": "srp",
+    "mineral": "serpentine"
+   },
+   {
+    "abbreviation": "stn",
+    "mineral": "stannite"
+   },
+   {
+    "abbreviation": "stp",
+    "mineral": "stilpnomelane"
+   },
+   {
+    "abbreviation": "str",
+    "mineral": "staurolite"
+   },
+   {
+    "abbreviation": "sul",
+    "mineral": "sulfide"
+   },
+   {
+    "abbreviation": "tc",
+    "mineral": "talc"
+   },
+   {
+    "abbreviation": "ten",
+    "mineral": "tennantite-tetrahedrite"
+   },
+   {
+    "abbreviation": "tep",
+    "mineral": "tephroite"
+   },
+   {
+    "abbreviation": "tho",
+    "mineral": "thorianite"
+   },
+   {
+    "abbreviation": "ti",
+    "mineral": "titanite"
+   },
+   {
+    "abbreviation": "tm",
+    "mineral": "tourmaline"
+   },
+   {
+    "abbreviation": "top",
+    "mineral": "topaz"
+   },
+   {
+    "abbreviation": "trm",
+    "mineral": "tremolite"
+   },
+   {
+    "abbreviation": "tsc",
+    "mineral": "tschermakite"
+   },
+   {
+    "abbreviation": "ur",
+    "mineral": "uraninite"
+   },
+   {
+    "abbreviation": "uv",
+    "mineral": "uvarovite"
+   },
+   {
+    "abbreviation": "ves",
+    "mineral": "vesuvianite (idocrase)"
+   },
+   {
+    "abbreviation": "von",
+    "mineral": "vonsenite"
+   },
+   {
+    "abbreviation": "wo",
+    "mineral": "woodhouseite"
+   },
+   {
+    "abbreviation": "wol",
+    "mineral": "wollastonite"
+   },
+   {
+    "abbreviation": "xen",
+    "mineral": "xenotime"
+   },
+   {
+    "abbreviation": "zcn",
+    "mineral": "zircon"
+   },
+   {
+    "abbreviation": "zeo",
+    "mineral": "zeolite"
+   },
+   {
+    "abbreviation": "zin",
+    "mineral": "zinnwaldite"
+   },
+   {
+    "abbreviation": "zo",
+    "mineral": "zoisite"
+   },
+   {
+    "abbreviation": "zu",
+    "mineral": "zunyite"
+   }
+  ],
+  "alteration": [
+   {
+    "abbreviation": "calc-sil",
+    "group": "calc-silicate"
+   },
+   {
+    "abbreviation": "pot",
+    "group": "potassic (kfs-bt)"
+   },
+   {
+    "abbreviation": "chl-ser",
+    "group": "chlorite-sericite"
+   },
+   {
+    "abbreviation": "chl-ser tc",
+    "group": "chlorite-sericite with talc"
+   },
+   {
+    "abbreviation": "adv arg",
+    "group": "advanced argillic (pyrophyllite, kaolinite, topaz, etc)"
+   },
+   {
+    "abbreviation": "dol",
+    "group": "dolomite"
+   },
+   {
+    "abbreviation": "ser",
+    "group": "sericite"
+   },
+   {
+    "abbreviation": "ser-chl-car",
+    "group": "sericite-chlorite-carbonate"
+   },
+   {
+    "abbreviation": "gre",
+    "group": "greisen (quartz-muscovite)"
+   },
+   {
+    "abbreviation": "fen",
+    "group": "fenitic"
+   },
+   {
+    "abbreviation": "gli",
+    "group": "glimmerite (biotite-rich)"
+   }
+  ]
+ }
+}

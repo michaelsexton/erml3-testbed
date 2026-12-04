@@ -1,7 +1,0 @@
-<layer>
-  <name>MappedFeature</name>
-  <id>LayerInfoImpl-gsmlb-MappedFeature</id>
-  <type>VECTOR</type>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-gsmlb-MappedFeature</id></resource>
-  <enabled>true</enabled>
-</layer>

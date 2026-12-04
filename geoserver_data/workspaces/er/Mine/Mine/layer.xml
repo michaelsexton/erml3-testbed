@@ -1,8 +1,0 @@
-<layer>
-  <name>Mine</name>
-  <id>LayerInfoImpl-er-Mine</id>
-  <type>VECTOR</type>
-  <defaultStyle><id>StyleInfoImpl-erml_mine_status</id></defaultStyle>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-er-Mine</id></resource>
-  <enabled>true</enabled>
-</layer>

@@ -1,8 +1,0 @@
-<layer>
-  <name>MineralOccurrence</name>
-  <id>LayerInfoImpl-er-MineralOccurrence</id>
-  <type>VECTOR</type>
-  <defaultStyle><id>StyleInfoImpl-erml_mineraloccurrence_first_commodity</id></defaultStyle>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-er-MineralOccurrence</id></resource>
-  <enabled>true</enabled>
-</layer>

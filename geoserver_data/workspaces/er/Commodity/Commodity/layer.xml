@@ -1,7 +1,0 @@
-<layer>
-  <name>Commodity</name>
-  <id>LayerInfoImpl-er-Commodity</id>
-  <type>VECTOR</type>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-er-Commodity</id></resource>
-  <enabled>true</enabled>
-</layer>
