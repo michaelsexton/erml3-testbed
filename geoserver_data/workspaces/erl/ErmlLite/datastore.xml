@@ -1,11 +1,16 @@
 <dataStore>
   <id>DataStoreInfoImpl-erl-ErmlLite</id>
   <name>ErmlLite</name>
+  <description>ERML-Lite tables in the harvest database (schema erl); password from ~/.pgpass</description>
   <enabled>true</enabled>
   <workspace><id>WorkspaceInfoImpl-erl</id></workspace>
   <connectionParameters>
-    <entry key="dbtype">geopkg</entry>
-    <entry key="database">/Users/michael/Developer/geoserver-erml-3/data/erml3.gpkg</entry>
-    <entry key="read_only">true</entry>
+    <entry key="dbtype">postgis</entry>
+    <entry key="host">localhost</entry>
+    <entry key="port">5432</entry>
+    <entry key="database">erml</entry>
+    <entry key="schema">erl</entry>
+    <entry key="user">postgres</entry>
+    <entry key="Expose primary keys">true</entry>
   </connectionParameters>
 </dataStore>

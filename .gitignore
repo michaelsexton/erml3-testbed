@@ -11,3 +11,6 @@ reference/schema-cache/
 
 .DS_Store
 .idea
+# GeoServer + PostgreSQL pipeline: GA WFS response cache and GeoPackage builds
+data/raw/
+data/*.gpkg

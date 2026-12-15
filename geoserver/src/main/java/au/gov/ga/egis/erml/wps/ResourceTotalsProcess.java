@@ -1,6 +1,5 @@
 package au.gov.ga.egis.erml.wps;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
 import java.sql.SQLException;
@@ -21,6 +20,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.DataStoreInfo;
 import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.wps.process.RawData;
 import org.geoserver.wps.process.StringRawData;
@@ -32,6 +32,7 @@ import org.geotools.api.filter.Filter;
 import org.geotools.feature.FeatureIterator;
 import org.geotools.filter.text.cql2.CQLException;
 import org.geotools.filter.text.ecql.ECQL;
+import org.geotools.jdbc.JDBCDataStore;
 import org.geotools.process.ProcessException;
 import org.geotools.process.factory.DescribeParameter;
 import org.geotools.process.factory.DescribeProcess;
@@ -64,6 +65,8 @@ public class ResourceTotalsProcess implements ErmlProcess {
 
     static final String VIEW_WORKSPACE = "erl";
     static final String VIEW_NAME = "MineralOccurrenceView";
+    /** PostgreSQL schema of the ERML tables (tools/pg_load.py --schema) */
+    static final String ERML_SCHEMA = "erml";
 
     /** Mass units in tonnes (as the web client). */
     static final Map<String, Double> TONNES = Map.of("t", 1d, "kt", 1e3, "Mt", 1e6, "kg", 1e-3, "g", 1e-6,
@@ -98,7 +101,7 @@ public class ResourceTotalsProcess implements ErmlProcess {
         if (view == null) throw new ProcessException("Layer " + VIEW_WORKSPACE + ":" + VIEW_NAME + " is not published");
         EstimateStore store;
         try {
-            store = EstimateStore.forGeoPackage(geoPackage(view));
+            store = estimates(view);
         } catch (SQLException e) {
             throw new ProcessException("Cannot read the estimates: " + e.getMessage(), e);
         }
@@ -107,13 +110,39 @@ public class ResourceTotalsProcess implements ErmlProcess {
                 maxParts == null ? 12 : Math.max(0, maxParts)).toJson(), "application/json");
     }
 
-    private File geoPackage(FeatureTypeInfo view) {
-        Map<String, Serializable> params = view.getStore().getConnectionParameters();
-        Serializable database = params == null ? null : params.get("database");
-        if (database == null) throw new ProcessException("The store of " + VIEW_NAME + " has no GeoPackage path");
-        File file = new File(database.toString().replaceFirst("^file:", ""));
-        if (!file.isAbsolute()) file = new File(catalog.getResourceLoader().getBaseDirectory(), file.getPath());
-        return file;
+    /**
+     * The estimates, read through the connections of the store behind erl:MineralOccurrenceView: in
+     * PostgreSQL from the ERML schema ({@value #ERML_SCHEMA}, or the erml.schema system property), in a
+     * GeoPackage from its own tables.
+     */
+    private EstimateStore estimates(FeatureTypeInfo view) throws IOException, SQLException {
+        DataStoreInfo info = (DataStoreInfo) view.getStore();
+        Object store = info.getDataStore(null);
+        // the catalog may hand out a wrapper (security, retyping) around the JDBC store
+        while (!(store instanceof JDBCDataStore) && store instanceof org.geotools.api.data.DataStore ds
+                && unwrap(ds) != null) {
+            store = unwrap(ds);
+        }
+        if (!(store instanceof JDBCDataStore jdbc)) {
+            throw new ProcessException("The store of " + VIEW_NAME + " is not a database (PostGIS or GeoPackage): "
+                    + (store == null ? null : store.getClass().getName()));
+        }
+        Serializable dbtype = info.getConnectionParameters().get("dbtype");
+        String schema = "geopkg".equals(dbtype == null ? null : dbtype.toString()) ? null
+                : System.getProperty("erml.schema", ERML_SCHEMA);
+        return EstimateStore.forDatabase(jdbc.getDataSource(), schema, info.getId());
+    }
+
+    /** The store a decorating store wraps, or null. */
+    private static Object unwrap(org.geotools.api.data.DataStore store) {
+        if (store instanceof org.geotools.data.store.DecoratingDataStore d) return d.unwrap(JDBCDataStore.class);
+        try {
+            java.lang.reflect.Method m = store.getClass().getMethod("unwrap", Class.class);
+            Object inner = m.invoke(store, JDBCDataStore.class);
+            return inner == store ? null : inner;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** ERML 3.0 identifiers (specification_uri) of the view records matching the filter. */

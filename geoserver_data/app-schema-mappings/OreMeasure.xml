@@ -16,11 +16,14 @@
     <DataStore>
       <id>gpkg</id>
       <parameters>
-        <Parameter><name>dbtype</name><value>geopkg</value></Parameter>
-        <Parameter><name>database</name><value>${erml.gpkg}</value></Parameter>
-        <Parameter><name>read_only</name><value>true</value></Parameter>
+        <Parameter><name>dbtype</name><value>postgis</value></Parameter>
+        <Parameter><name>host</name><value>${erml.pg.host}</value></Parameter>
+        <Parameter><name>port</name><value>${erml.pg.port}</value></Parameter>
+        <Parameter><name>database</name><value>${erml.pg.database}</value></Parameter>
+        <Parameter><name>schema</name><value>${erml.pg.schema}</value></Parameter>
+        <Parameter><name>user</name><value>${erml.pg.user}</value></Parameter>
         <Parameter><name>Expose primary keys</name><value>true</value></Parameter>
-        <Parameter><name>contents_only</name><value>false</value></Parameter>
+        <Parameter><name>Primary key metadata table</name><value>gt_pk_metadata</value></Parameter>
       </parameters>
     </DataStore>
   </sourceDataStores>
@@ -60,7 +63,7 @@
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:date/gml:TimeInstant/gml:timePosition</targetAttribute>
-          <sourceExpression><OCQL>observation_date</OCQL></sourceExpression>
+          <sourceExpression><OCQL>if_then_else(isNull(observation_date), Expression.NIL, dateFormat('yyyy-MM-dd', observation_date))</OCQL></sourceExpression>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:oreAmount</targetAttribute>
@@ -154,7 +157,7 @@
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:includesReserves</targetAttribute>
-          <sourceExpression><OCQL>if_then_else(isNull(includes_reserves), Expression.NIL, if_then_else(equalTo(includes_reserves, 1), 'true', 'false'))</OCQL></sourceExpression>
+          <sourceExpression><OCQL>if_then_else(isNull(includes_reserves), Expression.NIL, if_then_else(includes_reserves, 'true', 'false'))</OCQL></sourceExpression>
         </AttributeMapping>
       </attributeMappings>
     </FeatureTypeMapping>

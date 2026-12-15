@@ -16,11 +16,14 @@
     <DataStore>
       <id>gpkg</id>
       <parameters>
-        <Parameter><name>dbtype</name><value>geopkg</value></Parameter>
-        <Parameter><name>database</name><value>${erml.gpkg}</value></Parameter>
-        <Parameter><name>read_only</name><value>true</value></Parameter>
+        <Parameter><name>dbtype</name><value>postgis</value></Parameter>
+        <Parameter><name>host</name><value>${erml.pg.host}</value></Parameter>
+        <Parameter><name>port</name><value>${erml.pg.port}</value></Parameter>
+        <Parameter><name>database</name><value>${erml.pg.database}</value></Parameter>
+        <Parameter><name>schema</name><value>${erml.pg.schema}</value></Parameter>
+        <Parameter><name>user</name><value>${erml.pg.user}</value></Parameter>
         <Parameter><name>Expose primary keys</name><value>true</value></Parameter>
-        <Parameter><name>contents_only</name><value>false</value></Parameter>
+        <Parameter><name>Primary key metadata table</name><value>gt_pk_metadata</value></Parameter>
       </parameters>
     </DataStore>
   </sourceDataStores>
@@ -141,7 +144,7 @@
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:isPreferred</targetAttribute>
-          <sourceExpression><OCQL>if_then_else(isNull(is_preferred), Expression.NIL, if_then_else(equalTo(is_preferred, 1), 'true', 'false'))</OCQL></sourceExpression>
+          <sourceExpression><OCQL>if_then_else(isNull(is_preferred), Expression.NIL, if_then_else(is_preferred, 'true', 'false'))</OCQL></sourceExpression>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:mineName</targetAttribute>
@@ -169,7 +172,7 @@
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:startDate/gml:TimeInstant/gml:timePosition</targetAttribute>
-          <sourceExpression><OCQL>start_date</OCQL></sourceExpression>
+          <sourceExpression><OCQL>if_then_else(isNull(start_date), Expression.NIL, dateFormat('yyyy-MM-dd', start_date))</OCQL></sourceExpression>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:endDate/gml:TimeInstant</targetAttribute>
@@ -177,7 +180,7 @@
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:endDate/gml:TimeInstant/gml:timePosition</targetAttribute>
-          <sourceExpression><OCQL>end_date</OCQL></sourceExpression>
+          <sourceExpression><OCQL>if_then_else(isNull(end_date), Expression.NIL, dateFormat('yyyy-MM-dd', end_date))</OCQL></sourceExpression>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:status</targetAttribute>

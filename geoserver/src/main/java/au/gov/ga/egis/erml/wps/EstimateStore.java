@@ -1,8 +1,6 @@
 package au.gov.ga.egis.erml.wps;
 
-import java.io.File;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -14,11 +12,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
+
+import javax.sql.DataSource;
 
 /**
  * Mineral occurrences, their er:child links and their dated commodity estimates, read once from the
- * GeoPackage and kept until the file changes. The same values the ERML 3.0 features carry: an estimate
+ * harvest database (PostgreSQL schema {@code erml}, or a GeoPackage) and kept until it is reloaded. The same values the ERML 3.0 features carry: an estimate
  * is er:OreMeasureObservation, a measure its er:Resource / er:Reserve, a point one er:CommodityMeasure.
  */
 final class EstimateStore {
@@ -49,36 +48,52 @@ final class EstimateStore {
     private static EstimateStore cached;
     private static String cachedKey;
 
-    /** The store for a GeoPackage, reloaded when its path, size or modification time changes. */
-    static synchronized EstimateStore forGeoPackage(File gpkg) throws SQLException {
-        String key = gpkg.getAbsolutePath() + '|' + gpkg.length() + '|' + gpkg.lastModified();
-        if (!key.equals(cachedKey)) {
-            cached = load(gpkg);
-            cachedKey = key;
+    /**
+     * The store for a database, reloaded when it is harvested or loaded again.
+     *
+     * @param source connections of the erl:ErmlLite store
+     * @param schema schema of the ERML tables (e.g. "erml"), or null for a GeoPackage
+     * @param storeKey identifies the store (its catalog id)
+     */
+    static synchronized EstimateStore forDatabase(DataSource source, String schema, String storeKey) throws SQLException {
+        String prefix = schema == null ? "" : '"' + schema.replace("\"", "\"\"") + "\".";
+        try (Connection db = source.getConnection(); Statement st = db.createStatement()) {
+            String key = storeKey + '|' + version(st, schema, prefix);
+            if (!key.equals(cachedKey)) {
+                cached = load(st, prefix);
+                cachedKey = key;
+            }
+            return cached;
         }
-        return cached;
     }
 
-    private static EstimateStore load(File gpkg) throws SQLException {
-        try {
-            Class.forName("org.sqlite.JDBC");
-        } catch (ClassNotFoundException e) {
-            throw new SQLException("SQLite JDBC driver not on the classpath", e);
+    /** Changes with every harvest (harvested_at) and, in Postgres, every load (the schema is recreated). */
+    private static String version(Statement st, String schema, String prefix) throws SQLException {
+        StringBuilder v = new StringBuilder();
+        try (ResultSet rs = st.executeQuery("SELECT value FROM " + prefix + "harvest_metadata WHERE key = 'harvested_at'")) {
+            if (rs.next()) v.append(rs.getString(1));
         }
-        Properties props = new Properties();
-        props.setProperty("open_mode", "1"); // SQLITE_OPEN_READONLY
-        try (Connection db = DriverManager.getConnection("jdbc:sqlite:" + gpkg.getAbsolutePath(), props);
-             Statement st = db.createStatement()) {
+        if (schema != null) {
+            try (ResultSet rs = st.executeQuery("SELECT oid FROM pg_namespace WHERE nspname = '"
+                    + schema.replace("'", "''") + "'")) {
+                if (rs.next()) v.append('|').append(rs.getLong(1));
+            }
+        }
+        return v.toString();
+    }
+
+    private static EstimateStore load(Statement st, String prefix) throws SQLException {
+        {
             Map<String, String> identifierById = new HashMap<>();
             Map<String, Occurrence> occurrences = new HashMap<>();
-            try (ResultSet rs = st.executeQuery("SELECT id, identifier, name, parent_href FROM mineral_occurrence")) {
+            try (ResultSet rs = st.executeQuery("SELECT id, identifier, name, parent_href FROM " + prefix + "mineral_occurrence")) {
                 while (rs.next()) {
                     String identifier = rs.getString(2);
                     identifierById.put(rs.getString(1), identifier);
                     occurrences.put(identifier, new Occurrence(identifier, rs.getString(3), rs.getString(4), new ArrayList<>()));
                 }
             }
-            try (ResultSet rs = st.executeQuery("SELECT parent_id, child_identifier FROM mo_child")) {
+            try (ResultSet rs = st.executeQuery("SELECT parent_id, child_identifier FROM " + prefix + "mo_child")) {
                 while (rs.next()) {
                     Occurrence parent = occurrences.get(identifierById.get(rs.getString(1)));
                     if (parent != null && rs.getString(2) != null) parent.children().add(rs.getString(2));
@@ -91,11 +106,11 @@ final class EstimateStore {
                        m.measure_type, m.category_label, m.category_uri, m.ore_value, m.ore_uom,
                        COALESCE(c.commodity_label, c.commodity_uri, '#' || cm.commodity_id),
                        cm.grade_value, cm.grade_uom, cm.commodity_amount_value, cm.commodity_amount_uom
-                FROM ore_measure_observation o
-                JOIN ore_measure m ON m.observation_id = o.id
-                JOIN commodity_measure cm ON cm.ore_measure_id = m.id
-                LEFT JOIN commodity c ON c.id = cm.commodity_id
-                """;
+                FROM {p}ore_measure_observation o
+                JOIN {p}ore_measure m ON m.observation_id = o.id
+                JOIN {p}commodity_measure cm ON cm.ore_measure_id = m.id
+                LEFT JOIN {p}commodity c ON c.id = cm.commodity_id
+                """.replace("{p}", prefix);
             try (ResultSet rs = st.executeQuery(sql)) {
                 while (rs.next()) {
                     String occurrenceId = identifierById.get(rs.getString(1));
