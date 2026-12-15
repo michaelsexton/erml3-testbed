@@ -46,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cgi_vocab  # noqa: E402
 import erml_lite  # noqa: E402
 import synthesize  # noqa: E402
-from common import (CGI, ID_BASE, OGC_NIL, QUANTITY_PROPS, SRS_ID, gpkg_point,  # noqa: E402
+from common import (CGI, GA_ID_BASE, ID_BASE, OGC_NIL, QUANTITY_PROPS, SRS_ID, gpkg_point,  # noqa: E402
                     insert, point_xy, slug)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -386,7 +386,7 @@ class Builder:
             return None
         key = tail_id(href)
         if key and key.isdigit() and int(key) in self.harvested[kind] and f"/{kind}/" in href:
-            return f"{ID_BASE}/{kind}/{key}"
+            return f"{GA_ID_BASE}/{kind}/{key}"
         return href
 
     # ----- commodities -------------------------------------------------
@@ -399,7 +399,7 @@ class Builder:
         # is rank order and the WMS style can use er:commodityDescription[1]. gml:identifier is rank-free.
         self.next_rank_index[mo_id] += 1
         cid = f"commodity.{key}.{self.next_rank_index[mo_id]:02d}.{code}"
-        insert(self.db, "commodity", id=cid, identifier=f"{ID_BASE}/commodity/{key}/{code}",
+        insert(self.db, "commodity", id=cid, identifier=f"{GA_ID_BASE}/commodity/{key}/{code}",
                mineral_occurrence_id=mo_id, commodity_uri=uri,
                commodity_label=self.v.label(uri) if self.v.known(uri) else label, commodity_rank=rank,
                ga_source_uri=ga_uri, data_origin=origin)
@@ -442,7 +442,7 @@ class Builder:
         if dm_title and not dm_uri:
             self.stats[f"deposit model with no CGI match: {dm_title}"] += 1
         parent = mo.find("er:parent", NS)
-        insert(self.db, "mineral_occurrence", id=mo_id, identifier=f"{ID_BASE}/mineraloccurrence/{key}",
+        insert(self.db, "mineral_occurrence", id=mo_id, identifier=f"{GA_ID_BASE}/mineraloccurrence/{key}",
                name=text(mo, "gml:name"),
                observation_method_uri=om_uri, observation_method_label=om_label,
                parent_href=None if is_nil(parent) else self.ref("mineraloccurrence", parent.get(XLINK_HREF)),
@@ -630,7 +630,7 @@ class Builder:
             sources = {m["source"] for m in measures}
             merged += len(sources) > 1
             insert(self.db, "ore_measure_observation", id=obs_id,
-                   identifier=f"{ID_BASE}/oremeasureobservation/{key}/{n_by_mo[key]}", mineral_occurrence_id=mo_id,
+                   identifier=f"{GA_ID_BASE}/oremeasureobservation/{key}/{n_by_mo[key]}", mineral_occurrence_id=mo_id,
                    classification_method_uri=e["method"], classification_method_label=self.v.label(e["method"]),
                    observation_date=e["date"], source_reference=e["source"],
                    ga_source_uri="; ".join(sorted(s if s != "erml" else f"{GA_PID}/mineraloccurrence/{key}"
@@ -687,7 +687,7 @@ class Builder:
         names.sort(key=lambda t: not t[0])
         if not names:
             raise ValueError(f"{mine_id}: no er:mineName")
-        insert(self.db, "mine", id=mine_id, identifier=f"{ID_BASE}/mine/{key}", preferred_name=names[0][1],
+        insert(self.db, "mine", id=mine_id, identifier=f"{GA_ID_BASE}/mine/{key}", preferred_name=names[0][1],
                begin_lifespan_version=text(m, "er:beginLifespanVersion"),
                end_lifespan_version=None if is_nil(m.find("er:endLifespanVersion", NS))
                else text(m, "er:endLifespanVersion"),
@@ -737,7 +737,7 @@ class Builder:
         if not has_mo:
             self.stats["mining activities whose deposit is not an er:MineralOccurrence (linked by GA PID)"] += 1
         dur, ore = ap.get("activityDuration") or {}, ap.get("oreProcessed") or {}
-        insert(self.db, "mining_activity", id=ma_id, identifier=f"{ID_BASE}/miningactivity/{akey}",
+        insert(self.db, "mining_activity", id=ma_id, identifier=f"{GA_ID_BASE}/miningactivity/{akey}",
                mine_id=f"mine.{mkey}" if has_mine else None, mineral_occurrence_id=mo_id,
                associated_mine_href=self.ref("mine", ap["associatedMine"]["@href"]),
                associated_mine_title=ap["associatedMine"].get("@title"),
@@ -762,7 +762,7 @@ class Builder:
         for n, pm in enumerate(ap.get("producedMaterial") or [], start=1):
             prod_id = f"product.{akey}.{n}"
             production, recovery = pm.get("production") or {}, pm.get("recovery") or {}
-            insert(self.db, "product", id=prod_id, identifier=f"{ID_BASE}/product/{akey}/{n}",
+            insert(self.db, "product", id=prod_id, identifier=f"{GA_ID_BASE}/product/{akey}/{n}",
                    mining_activity_id=ma_id, production_value=production.get("value"),
                    production_uom=uom((production.get("uom") or {}).get("@code")),
                    recovery_value=recovery.get("value"), recovery_uom=uom((recovery.get("uom") or {}).get("@code")),

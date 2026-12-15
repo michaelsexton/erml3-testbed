@@ -67,7 +67,7 @@
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:specification</targetAttribute>
-          <ClientProperty><name>xlink:href</name><value>strConcat('http://example.org/erml3-test/id/', strReplace(specification_id, '[.]', '/', true))</value></ClientProperty>
+          <ClientProperty><name>xlink:href</name><value>strConcat(if_then_else(strMatches(specification_id, '^(mine|miningactivity)[.].*'), 'http://example.org/erml3-test/id/ga/', 'http://example.org/erml3-test/id/'), strReplace(specification_id, '[.]', '/', true))</value></ClientProperty>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:shape</targetAttribute>

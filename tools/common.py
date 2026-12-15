@@ -10,6 +10,9 @@ OGC_NIL = "http://www.opengis.net/def/nil/OGC/0"
 
 # Identifiers minted for this test service, kept distinct from GA's PIDs.
 ID_BASE = "http://example.org/erml3-test/id"
+# Features built from GA data, as the static site encodes them (erml-schema.ts GA_IDENTIFIER_BASE);
+# synthetic ones stay directly under ID_BASE.
+GA_ID_BASE = f"{ID_BASE}/ga"
 # Placeholder code lists for ERML 3.0 code lists with no published CGI scheme.
 LOCAL_DEF = "http://example.org/erml3-test/def"
 

@@ -75,7 +75,13 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/data-source.ts",
+                  "with": "src/app/data-source.static.ts"
+                }
+              ]
             },
             "development": {
               "optimization": false,
@@ -95,7 +101,10 @@
               "buildTarget": "erml-testbed:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         }
       }
     }

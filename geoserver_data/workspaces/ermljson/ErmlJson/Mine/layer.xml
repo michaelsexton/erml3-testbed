@@ -1,0 +1,9 @@
+<layer>
+  <name>Mine</name>
+  <id>LayerInfoImpl-ermljson-Mine</id>
+  <type>VECTOR</type>
+  <defaultStyle><id>StyleInfoImpl-19d5f21c:1a234bb4ccf:-8000</id></defaultStyle>
+  <resource class="featureType"><id>FeatureTypeInfoImpl-ermljson-Mine</id></resource>
+  <advertised>true</advertised>
+  <enabled>true</enabled>
+</layer>

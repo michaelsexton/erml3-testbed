@@ -1,0 +1,17 @@
+<dataStore>
+  <id>DataStoreInfoImpl-ermljson-ErmlJson</id>
+  <name>ErmlJson</name>
+  <description>ERML 3.0 JSON for the web app (schema erml_json, db/erml_json.sql); password from ~/.pgpass</description>
+  <enabled>true</enabled>
+  <workspace><id>WorkspaceInfoImpl-ermljson</id></workspace>
+  <connectionParameters>
+    <entry key="dbtype">postgis</entry>
+    <entry key="host">localhost</entry>
+    <entry key="port">5432</entry>
+    <entry key="database">erml</entry>
+    <entry key="schema">erml_json</entry>
+    <entry key="user">postgres</entry>
+    <entry key="Expose primary keys">true</entry>
+    <entry key="Primary key metadata table">gt_pk_metadata</entry>
+  </connectionParameters>
+</dataStore>

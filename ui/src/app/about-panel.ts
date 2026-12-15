@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 
-import { GA_ATTRIBUTION, SCHEMA_PATH, TYPE_LABELS } from './config';
+import { GA_ATTRIBUTION, GEOSERVER_LAYERS, SCHEMA_PATH, TYPE_LABELS } from './config';
 import { DataService } from './data.service';
 import { DATA_FILES, FEATURE_TYPES, LEXICON_FILE, VOCABULARY_FILE } from './erml-schema';
 
@@ -91,7 +91,7 @@ export class AboutPanel {
     return {
       types: FEATURE_TYPES.map((type) => {
         const ga = data.ofType(type).filter((f) => data.summary(f.properties.identifier)?.provenance === 'ga').length;
-        return { type, label: TYPE_LABELS[type], ga, synthetic: data.ofType(type).length - ga, file: DATA_FILES[type], url: this.dataService.dataUrl(DATA_FILES[type]) };
+        return { type, label: TYPE_LABELS[type], ga, synthetic: data.ofType(type).length - ga, file: this.dataService.source === 'geoserver' ? GEOSERVER_LAYERS[type] : DATA_FILES[type], url: this.dataService.collectionUrl(type) };
       }),
       units: Object.keys(data.lexicon.units).length,
       data: data.sources,

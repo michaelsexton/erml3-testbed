@@ -13,6 +13,7 @@ Layout (schema names are options)
          harvest_metadata records the source, harvest time and licence; gt_pk_metadata gives GeoServer
          (GeoTools) the views' keys.
   erl    the ERML-Lite portrayal tables: mineral_occurrence_view, mine_view.
+  erml_json  the web app's ERML 3.0 JSON, one materialized view per feature type (db/erml_json.sql).
 
 The schemas are replaced on every load, in one transaction: an existing schema is dropped only if
 this loader created it (its comment says so) or it is empty.
@@ -40,6 +41,9 @@ from common import QUANTITY_PROPS, SRS_ID, point_xy  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_SQL = ROOT / "db" / "schema.sql"
+ERML_JSON_SQL = ROOT / "db" / "erml_json.sql"
+# schema of the web app's ERML JSON views (db/erml_json.sql; GeoServer store ermljson:ErmlJson)
+JSON_SCHEMA = "erml_json"
 MARKER = "ERML 3.0 test bed harvest (tools/pg_load.py)"
 
 # GeoPackage tables that are views of other tables in Postgres
@@ -245,7 +249,12 @@ def load(gpkg: Path, dsn: str, schema: str = "erml", lite_schema: str = "erl") -
                               "FROM STDIN").format(sql.Identifier(schema))) as copy:
             for view in sorted(DERIVED):
                 copy.write_row((schema, view, "id", 1, "assigned"))
-        for s in dict.fromkeys((schema, lite_schema)):
+        # the web app's ERML 3.0 JSON (db/erml_json.sql), published by GeoServer as ermljson:*
+        prepare_schema(cur, JSON_SCHEMA)
+        cur.execute(sql.SQL("SET LOCAL search_path TO {}, public").format(sql.Identifier(schema)))
+        cur.execute(ERML_JSON_SQL.read_text().replace("erml.", f'"{schema}".'))
+        cur.execute("RESET search_path")
+        for s in dict.fromkeys((schema, lite_schema, JSON_SCHEMA)):
             cur.execute(sql.SQL("COMMENT ON SCHEMA {} IS {}").format(
                 sql.Identifier(s), sql.Literal(f"{MARKER}: replaced on every load")))
         cur.execute("ANALYZE")

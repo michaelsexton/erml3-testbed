@@ -1,0 +1,15 @@
+<featureType>
+  <id>FeatureTypeInfoImpl-ermljson-ProcessingActivity</id>
+  <name>ProcessingActivity</name>
+  <nativeName>processing_activity</nativeName>
+  <namespace><id>NamespaceInfoImpl-ermljson</id></namespace>
+  <title>Processing activities (ERML 3.0 JSON)</title>
+  <abstract>er:ProcessingActivity features in the web app's ERML 3.0 JSON encoding (docs/2-specification/erml-json.md): properties holds the ERML properties. Read with outputFormat=application/json.</abstract>
+  <srs>EPSG:4326</srs>
+  <nativeBoundingBox><minx>112.0</minx><maxx>154.0</maxx><miny>-44.0</miny><maxy>-9.0</maxy><crs>EPSG:4326</crs></nativeBoundingBox>
+  <latLonBoundingBox><minx>112.0</minx><maxx>154.0</maxx><miny>-44.0</miny><maxy>-9.0</maxy><crs>EPSG:4326</crs></latLonBoundingBox>
+  <projectionPolicy>FORCE_DECLARED</projectionPolicy>
+  <enabled>true</enabled>
+  <maxFeatures>0</maxFeatures>
+  <store class="dataStore"><id>DataStoreInfoImpl-ermljson-ErmlJson</id></store>
+</featureType>

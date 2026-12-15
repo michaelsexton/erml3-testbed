@@ -8,6 +8,16 @@ import type { FeatureTypeName } from './erml-schema';
 
 /** The dataset and vocabularies, relative to the page's <base href>. */
 export const DATA_PATH = 'data/';
+/** GeoServer WFS, relative to <base href> (proxied to http://127.0.0.1:8088 by ng serve), and the layer of each feature type. */
+export const GEOSERVER_WFS = 'geoserver/wfs';
+export const GEOSERVER_LAYERS: Record<FeatureTypeName, string> = {
+  'er:MineralOccurrence': 'ermljson:MineralOccurrence',
+  'er:Mine': 'ermljson:Mine',
+  'er:MiningActivity': 'ermljson:MiningActivity',
+  'er:ProcessingPlant': 'ermljson:ProcessingPlant',
+  'er:ProcessingActivity': 'ermljson:ProcessingActivity',
+  'er:MineralSystem': 'ermljson:MineralSystem',
+};
 /** The ERML 3.0 XSDs, relative to <base href>; written to xsi:schemaLocation of the GML view. */
 export const SCHEMA_PATH = 'schemas/erml-3.0/earthresourceml.xsd';
 /** Self-hosted glyphs for MapLibre labels (ui/public/fonts), relative to <base href>. */
