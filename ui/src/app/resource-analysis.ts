@@ -1,301 +1,205 @@
-import { DecimalPipe } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, output, resource, signal, viewChild } from '@angular/core';
+/**
+ * "Analyse resources": resource and reserve totals by year for one occurrence and its descendants,
+ * or for the occurrences on the map, with a chart and a table of what each total is made of. The
+ * totals come from resource-totals.ts, a port of upstream's ResourceTotalsProcess (a WPS process),
+ * so the browser computes them from the ERML JSON. After the dialogs of michaelsexton/erml3-testbed.
+ */
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
-import { ANALYSIS_DIALOG_STYLES, AnalysisChart, ChartSeries, showOverMap } from './analysis-chart';
-import { MineralOccurrenceInfo, Qty } from './models';
-import { WfsService } from './wfs.service';
+import { DataService } from './data.service';
+import { num } from './erml-view';
+import {
+  type Metric, estimatePoints, measureLabel, partValue, reportedValues, resourceTotals, totalValue, unitFactor, withDescendants,
+} from './resource-totals';
+import { type AnalysisRequest, StateService } from './state.service';
 
-const METRICS = [
-  { key: 'amount', label: 'Contained commodity', totalLabel: 'Contained commodity' },
-  { key: 'grade', label: 'Commodity grade', totalLabel: 'Average grade (ore-weighted)' },
-  { key: 'ore', label: 'Ore tonnage', totalLabel: 'Ore tonnage' },
-] as const;
-type Metric = typeof METRICS[number]['key'];
-type ViewMode = 'total' | 'individual';
+const METRICS: { key: Metric; label: string; total: string }[] = [
+  { key: 'amount', label: 'Contained commodity', total: 'Contained commodity' },
+  { key: 'grade', label: 'Commodity grade', total: 'Average grade (ore-weighted)' },
+  { key: 'ore', label: 'Ore tonnage', total: 'Ore tonnage' },
+];
+type View = 'total' | 'each';
+type Area = 'view' | 'all';
+const PARTS_SHOWN = 6;
 
-interface EstimatePoint {
-  occurrence: string;
-  /** identifier (or gml:id) of the occurrence the estimate belongs to */
-  occurrenceId: string;
-  /** identifier of its parent occurrence, used to group zones into a deposit */
-  parentId?: string;
-  kind: string;
-  category: string;
-  method: string;
-  source?: string;
-  commodity: string;
-  date: string;
-  time: number;
-  series: string;
-  quantities: Record<Metric, Qty | undefined>;
-  /** contained amount was calculated from ore × grade */
-  derived?: boolean;
-}
+// ---------------------------------------------------------------- values over time
 
-type ValueRow = EstimatePoint & { value: number };
-
-/** One zone's contribution to a yearly total, in tonnes. */
-interface TotalPart {
-  occurrence: string;
-  category: string;
-  date: string;
-  amountT?: number;
-  oreT?: number;
-  derived?: boolean;
-}
-
-interface TotalGroup {
-  year: number;
-  time: number;
-  date: string;
+interface TrendSeries {
+  key: string;
   label: string;
-  series: string;
-  parts: TotalPart[];
+  points: { time: number; date: string; value: number }[];
 }
 
+const TREND_COLOURS = [
+  '#5b1eb3', '#14703a', '#b45309', '#2c62a7', '#a13270', '#4b7115', '#5e5872', '#0f8b8d', '#c9a227', '#7b3f00', '#d6609a', '#1f1838',
+];
+const PLOT = { left: 64, right: 600, top: 12, bottom: 212 };
 
-/** Mass units in tonnes. */
-export const TONNES: Record<string, number> = { t: 1, kt: 1e3, Mt: 1e6, kg: 1e-3, g: 1e-6, oz: 31.1034768e-6, koz: 31.1034768e-3, Moz: 31.1034768 };
-/** Grade units as a mass fraction. */
-export const FRACTION: Record<string, number> = { '%': 1e-2, 'kg/t': 1e-3, 'g/t': 1e-6, ppm: 1e-6, ppb: 1e-9 };
-const KIND_TOTALS: Record<string, string> = {
-  Resource: 'Total mineral resource', Reserve: 'Total ore reserve', Endowment: 'Total endowment',
-};
-
-const occurrenceKey = (occurrence: MineralOccurrenceInfo) => occurrence.identifier ?? occurrence.gmlId;
-const yearOf = (time: number) => new Date(time).getUTCFullYear();
-/** Factor converting a value of `metric` in `unit` to tonnes (amount, ore) or a mass fraction (grade). */
-export const unitFactor = (metric: Metric, unit: string | undefined): number | undefined =>
-  (metric === 'grade' ? FRACTION : TONNES)[unit ?? ''];
-const inTonnes = (quantity?: Qty): number | undefined => {
-  const factor = TONNES[quantity?.uom ?? ''];
-  return quantity && factor && Number.isFinite(quantity.value) ? quantity.value * factor : undefined;
-};
-
-/** Contained commodity from ore × grade, in tonnes, when both units are understood. */
-function containedTonnes(ore?: Qty, grade?: Qty): number | undefined {
-  const oreT = inTonnes(ore);
-  const gradeFactor = unitFactor('grade', grade?.uom);
-  if (oreT === undefined || !grade || !gradeFactor || !Number.isFinite(grade.value)) return undefined;
-  return oreT * grade.value * gradeFactor;
-}
-
-/**
- * Fill in contained commodity where an estimate gives ore and grade but no amount, expressed in the
- * mass unit that commodity is most often reported in (tonnes if it never is).
- */
-function deriveAmounts(points: EstimatePoint[]): EstimatePoint[] {
-  const unitCounts = new Map<string, Map<string, number>>();
-  for (const { commodity, quantities: { amount } } of points) {
-    if (!amount?.uom || inTonnes(amount) === undefined) continue;
-    const counts = unitCounts.get(commodity) ?? new Map<string, number>();
-    unitCounts.set(commodity, counts);
-    counts.set(amount.uom, (counts.get(amount.uom) ?? 0) + 1);
-  }
-  return points.map((point) => {
-    if (point.quantities.amount && Number.isFinite(point.quantities.amount.value)) return point;
-    const tonnes = containedTonnes(point.quantities.ore, point.quantities.grade);
-    if (tonnes === undefined) return point;
-    const counts = [...(unitCounts.get(point.commodity) ?? [])].sort((a, b) => b[1] - a[1]);
-    const uom = counts[0]?.[0] ?? 't';
-    return { ...point, derived: true, quantities: { ...point.quantities, amount: { value: tonnes / TONNES[uom], uom } } };
-  });
-}
-
-function estimatePoints(occurrences: MineralOccurrenceInfo[]): EstimatePoint[] {
-  const points: EstimatePoint[] = [];
-  for (const occurrence of occurrences) {
-    for (const estimate of occurrence.estimates) {
-      if (!estimate.date) continue;
-      const time = Date.parse(estimate.date);
-      if (!Number.isFinite(time)) continue;
-      const method = estimate.method?.title ?? estimate.method?.href ?? 'Unspecified method';
-      for (const measure of estimate.measures) {
-        const category = measure.category?.title ?? measure.category?.href?.split('/').pop() ?? measure.kind;
-        for (const grade of measure.grades) {
-          points.push({
-            occurrence: occurrence.name, occurrenceId: occurrenceKey(occurrence), parentId: occurrence.parent?.href,
-            kind: measure.kind, category, method, source: estimate.source,
-            commodity: grade.commodity, date: estimate.date, time,
-            series: JSON.stringify([occurrenceKey(occurrence), measure.kind, category, method]),
-            quantities: { amount: grade.amount, grade: grade.grade, ore: measure.ore },
-          });
+/** Line chart of values over time, one line per series, with a legend (after upstream's AnalysisChart). */
+@Component({
+  selector: 'app-trend-chart',
+  template: `
+    @if (chart(); as g) {
+      <svg class="trend" viewBox="0 0 620 236" role="img" [attr.aria-label]="label()">
+        @for (t of g.yTicks; track $index) {
+          <line [attr.x1]="plot.left" [attr.x2]="plot.right" [attr.y1]="t.pos" [attr.y2]="t.pos" class="grid" />
+          <text [attr.x]="plot.left - 6" [attr.y]="t.pos + 3" text-anchor="end" class="chart-tick">{{ t.label }}</text>
         }
-      }
+        <line [attr.x1]="plot.left" [attr.x2]="plot.right" [attr.y1]="plot.bottom" [attr.y2]="plot.bottom" class="axis" />
+        @for (t of g.xTicks; track $index) {
+          <text [attr.x]="t.pos" [attr.y]="plot.bottom + 16" text-anchor="middle" class="chart-tick">{{ t.label }}</text>
+        }
+        @for (s of g.series; track s.key) {
+          <polyline [attr.points]="s.line" [attr.stroke]="s.colour" fill="none" stroke-width="1.6" />
+          @for (p of s.points; track $index) {
+            <circle [attr.cx]="p.x" [attr.cy]="p.y" r="2.6" [attr.fill]="s.colour"><title>{{ s.label }} · {{ p.date }} · {{ p.text }} {{ unit() }}</title></circle>
+          }
+        }
+      </svg>
+      <ul class="trend-legend" aria-label="Chart series">
+        @for (s of g.series; track s.key) { <li><span class="swatch" [style.background]="s.colour"></span>{{ s.label }}</li> }
+      </ul>
     }
-  }
-  return deriveAmounts(points);
-}
+  `,
+})
+class TrendChart {
+  readonly series = input.required<TrendSeries[]>();
+  readonly unit = input('');
+  readonly label = input('');
+  protected readonly plot = PLOT;
 
-/**
- * Sum estimates across the tree, year by year, keeping contained amount and ore in tonnes so any metric
- * (including ore-weighted grade) can be read off afterwards.
- * - An occurrence's own estimates are ignored when a descendant reports too, to avoid double counting.
- * - Each zone contributes the last estimate of each kind it reported in a year, whatever its
- *   classification code (JORC, NI 43-101, SAMREC, ...): codes are summed together.
- * - Zones are grouped by their parent (normally the deposit). A group's report for a year replaces its
- *   previous one entirely, so zones dropped from a later report stop counting; in years the group does
- *   not report, its latest report carries forward.
- * - Series are per kind + category, or per kind when categories are combined.
- */
-function sumByYear(points: EstimatePoint[], occurrences: MineralOccurrenceInfo[], combine: boolean): TotalGroup[] {
-  const usable = points.flatMap((point) => {
-    const amountT = inTonnes(point.quantities.amount);
-    const oreT = inTonnes(point.quantities.ore);
-    return amountT === undefined && oreT === undefined ? [] : [{ ...point, amountT, oreT }];
+  protected readonly chart = computed(() => {
+    const series = this.series();
+    const all = series.flatMap((s) => s.points);
+    if (!all.length) return null;
+    let first = Math.min(...all.map((p) => p.time));
+    let last = Math.max(...all.map((p) => p.time));
+    if (first === last) {
+      first -= 86400000 * 180;
+      last += 86400000 * 180;
+    }
+    const min = Math.min(0, ...all.map((p) => p.value));
+    let max = Math.max(0, ...all.map((p) => p.value));
+    if (min === max) max = min + 1;
+    const x = (t: number) => PLOT.left + ((t - first) / (last - first)) * (PLOT.right - PLOT.left);
+    const y = (v: number) => PLOT.bottom - ((v - min) / (max - min)) * (PLOT.bottom - PLOT.top);
+    const plotted = series.map(({ key, label, points: raw }, i) => {
+      const points = raw.slice().sort((a, b) => a.time - b.time).map((p) => ({ ...p, x: x(p.time), y: y(p.value), text: num(p.value) }));
+      return { key, label, colour: TREND_COLOURS[i % TREND_COLOURS.length], points, line: points.map((p) => `${p.x},${p.y}`).join(' ') };
+    });
+    const span = (last - first) / (365.25 * 86400000);
+    const yTicks = [0, 1, 2, 3, 4].map((i) => min + ((max - min) * i) / 4).map((v) => ({ pos: y(v), label: num(v) }));
+    const xTicks = [0, 1, 2, 3, 4].map((i) => first + ((last - first) * i) / 4).map((t) => {
+      const iso = new Date(t).toISOString();
+      return { pos: x(t), label: span > 3 ? iso.slice(0, 4) : iso.slice(0, 7) };
+    });
+    return { series: plotted, xTicks, yTicks };
   });
-  type Usable = typeof usable[number];
-
-  const parentOf = new Map(occurrences.map((o) => [occurrenceKey(o), o.parent?.href]));
-  const covered = new Set<string>();
-  for (const id of new Set(usable.map((row) => row.occurrenceId))) {
-    const visited = new Set<string>();
-    for (let parent = parentOf.get(id); parent && !visited.has(parent); parent = parentOf.get(parent)) {
-      visited.add(parent);
-      covered.add(parent);
-    }
-  }
-  const leafRows = usable.filter((row) => !covered.has(row.occurrenceId));
-
-  const latestInYear = new Map<string, number>();
-  for (const row of leafRows) {
-    const key = `${row.occurrenceId}|${row.kind}|${yearOf(row.time)}`;
-    latestInYear.set(key, Math.max(latestInYear.get(key) ?? -Infinity, row.time));
-  }
-  const reports = new Map<string, Map<number, Usable[]>>();
-  for (const row of leafRows) {
-    const year = yearOf(row.time);
-    if (latestInYear.get(`${row.occurrenceId}|${row.kind}|${year}`) !== row.time) continue;
-    const group = row.parentId ?? row.occurrenceId;
-    const years = reports.get(group) ?? new Map<number, Usable[]>();
-    reports.set(group, years);
-    years.set(year, [...(years.get(year) ?? []), row]);
-  }
-
-  const years = [...new Set(leafRows.map((row) => yearOf(row.time)))].sort((a, b) => a - b);
-  const totals: TotalGroup[] = [];
-  for (const year of years) {
-    const current: Usable[] = [];
-    let time = -Infinity;
-    for (const groupYears of reports.values()) {
-      const latest = Math.max(...[...groupYears.keys()].filter((y) => y <= year));
-      if (!Number.isFinite(latest)) continue;
-      const groupRows = groupYears.get(latest)!;
-      current.push(...groupRows);
-      if (latest === year) time = Math.max(time, ...groupRows.map((row) => row.time));
-    }
-    const bySeries = new Map<string, TotalGroup>();
-    for (const row of current) {
-      const series = JSON.stringify(combine ? [row.kind] : [row.kind, row.category]);
-      const label = combine ? KIND_TOTALS[row.kind] ?? `Total ${row.kind}` : row.category;
-      const total = bySeries.get(series) ?? { year, time, date: new Date(time).toISOString().slice(0, 10), label, series, parts: [] };
-      bySeries.set(series, total);
-      total.parts.push({ occurrence: row.occurrence, category: row.category, date: row.date,
-        amountT: row.amountT, oreT: row.oreT, derived: row.derived });
-    }
-    totals.push(...bySeries.values());
-  }
-  return totals.sort((a, b) => b.time - a.time || a.label.localeCompare(b.label));
 }
 
 @Component({
   selector: 'app-resource-analysis',
-  imports: [AnalysisChart, DecimalPipe],
+  imports: [TrendChart],
   template: `
-    <dialog #dialog aria-labelledby="analysis-title" (close)="closed.emit()">
+    <dialog #dialog class="analysis" aria-labelledby="analysis-title" (close)="closed.emit()">
       <header>
-        <div><h2 id="analysis-title">Analyse Resources</h2><p>{{ occurrence().name }}</p></div>
-        <button type="button" autofocus (click)="dialog.close()">Close analysis</button>
+        <div><h2 id="analysis-title">Analyse resources</h2><p>{{ title() }}</p></div>
+        <button type="button" class="btn" autofocus (click)="dialog.close()">Close</button>
       </header>
-      <main>
-        @if (tree.isLoading()) {
-          <p role="status">Loading estimates for this occurrence and its descendants…</p>
-        } @else if (tree.error()) {
-          <p role="alert">Could not load the occurrence tree.</p>
-          <button type="button" (click)="tree.reload()">Retry</button>
-        } @else if (!commodities().length) {
-          <p>No dated commodity estimates were found for this occurrence or its descendants.</p>
-        } @else {
-          <p class="scope">
-            {{ occurrenceCount() }} occurrences checked, including the selected occurrence.
-            @if (mode() === 'total') {
-              Totals add each zone's last estimate per year, whatever its classification code; a deposit's latest report carries forward until it reports again.
-            } @else {
-              Estimates for different occurrences, categories, and reporting methods are shown separately to avoid double counting.
-            }
-          </p>
-          <div class="controls">
-            @if (occurrenceCount() > 1) {
-              <label>View
-                <select [value]="mode()" (change)="chooseMode($event)">
-                  <option value="total">Total by year</option>
-                  <option value="individual">Each occurrence</option>
-                </select>
-              </label>
-            }
-            @if (mode() === 'total') {
-              <label>Categories
-                <select [value]="combine() ? 'combined' : 'separate'" (change)="combine.set($any($event.target).value === 'combined')">
-                  <option value="combined">Combined</option>
-                  <option value="separate">Separate</option>
-                </select>
-              </label>
-            }
-            <label>Commodity
-              <select [value]="commodity()" (change)="chooseCommodity($event)">
-                @for (name of commodities(); track name) { <option [value]="name">{{ name }}</option> }
+      <div class="analysis-body">
+        <div class="analysis-controls">
+          @if (isArea()) {
+            <label>Area
+              <select [value]="area()" (change)="area.set($any($event.target).value)">
+                <option value="view" [disabled]="!bounds">Map view</option>
+                <option value="all">Whole map</option>
               </select>
             </label>
-            <label>Measure
-              <select [value]="metric()" (change)="chooseMetric($event)">
-                @for (option of availableMetrics(); track option.key) {
-                  <option [value]="option.key">{{ mode() === 'total' ? option.totalLabel : option.label }}</option>
+          } @else {
+            <label>View
+              <select [value]="view()" (change)="view.set($any($event.target).value); unitChoice.set(null)">
+                <option value="total">Total by year</option>
+                <option value="each">Each estimate</option>
+              </select>
+            </label>
+          }
+          @if (view() === 'total') {
+            <label>Categories
+              <select [value]="combine() ? 'combined' : 'separate'" (change)="combine.set($any($event.target).value === 'combined')">
+                <option value="combined">Combined</option>
+                <option value="separate">Separate</option>
+              </select>
+            </label>
+          }
+          @if (result().commodities.length) {
+            <label>Commodity
+              <select (change)="commodityChoice.set($any($event.target).value); unitChoice.set(null)">
+                @for (c of result().commodities; track c.commodity) {
+                  <option [value]="c.commodity" [selected]="c.commodity === result().commodity">{{ label(c.commodity) }}@if (result().occurrences > 1) { ({{ c.occurrences }}) }</option>
                 }
               </select>
             </label>
-            <label>Unit
-              <select [value]="unit()" (change)="unitChoice.set($any($event.target).value)">
-                @for (name of units(); track name) { <option [value]="name">{{ name || 'Not specified' }}</option> }
+            <label>Measure
+              <select (change)="metricChoice.set($any($event.target).value); unitChoice.set(null)">
+                @for (m of metrics(); track m.key) { <option [value]="m.key" [selected]="m.key === metric()">{{ view() === 'total' ? m.total : m.label }}</option> }
               </select>
             </label>
-          </div>
-          @if (mode() === 'total' && combine()) {
-            <p class="scope">Combined totals add all categories of a kind (e.g. measured + indicated + inferred).
-              Resources and reserves stay separate, as resources usually include reserves.</p>
+            <label>Unit
+              <select (change)="unitChoice.set($any($event.target).value)">
+                @for (u of units(); track u) { <option [value]="u" [selected]="u === unit()">{{ u || 'none' }}</option> }
+              </select>
+            </label>
           }
-          @if (metric() === 'amount' && hasDerived()) {
-            <p class="scope">Where an estimate gives ore and grade but no contained amount, the amount is calculated as ore × grade.</p>
+        </div>
+
+        @let r = result();
+        <p class="note">
+          @if (isArea()) { {{ filterText }} }
+          {{ r.selected }} {{ r.selected === 1 ? 'occurrence' : 'occurrences' }} selected, {{ r.occurrences }} with their descendants;
+          @if (r.commodity) { {{ r.reporting }} report {{ label(r.commodity) }}. } @else { none has a dated estimate. }
+          Estimates without a date, such as GA's endowment, are left out.
+        </p>
+        @if (r.commodity) {
+          @if (view() === 'total') {
+            <p class="note">Totals add each occurrence's last estimate of a kind in a year, whatever its classification method
+              (JORC, NI 43-101, …); a deposit's latest report carries forward until it reports again, and replaces the one before.
+              @if (combine()) { Combined totals add the categories of a kind (measured + indicated + inferred); resources and reserves stay apart, as resources often include reserves. }
+              @if (metric() === 'grade') { Average grade is contained commodity ÷ ore, over the estimates that give both. }
+              @if (metric() === 'amount' && hasDerived()) { Where an estimate gives ore and grade but no amount, the amount is ore × grade. }
+            </p>
+          } @else {
+            <p class="note">Each line is one occurrence, category and classification method, as reported, so nothing is added up.</p>
           }
-          @if (metric() === 'grade' && mode() === 'total') {
-            <p class="scope">Average grade is total contained commodity ÷ total ore, using the estimates that give both.</p>
-          }
-          @if (metric() === 'ore') {
-            <p class="scope">Ore tonnage is the total ore in each estimate category that reports this commodity.</p>
-          }
-          @if (chartSeries().length) {
-            <h3>{{ commodity() }} · {{ metricLabel() }} @if (unit()) { ({{ unit() }}) }
-              @if (mode() === 'total') { · {{ occurrence().name }} }</h3>
-            <app-analysis-chart [series]="chartSeries()" [unit]="unit()"
-                                [label]="commodity() + ' ' + metricLabel() + ' over time'" />
-            @if (mode() === 'total') {
+
+          @if (series().length) {
+            <h3>{{ label(r.commodity) }} · {{ metricLabel() }} @if (unit()) { ({{ unit() }}) }</h3>
+            <app-trend-chart [series]="series()" [unit]="unit()" [label]="label(r.commodity) + ' ' + metricLabel() + ' over time'" />
+            @if (view() === 'total') {
               <details>
-                <summary>View yearly totals ({{ totals().length }})</summary>
+                <summary>Yearly totals ({{ rows().length }})</summary>
                 <div class="table-scroll">
-                  <table>
-                    <thead><tr><th scope="col">Year</th><th scope="col">Series</th>
-                      <th scope="col">{{ metric() === 'grade' ? 'Average' : 'Total' }}</th><th scope="col">Made up of</th></tr></thead>
+                  <table class="plain analysis-table">
+                    <thead><tr><th>Year</th><th>Series</th><th>{{ metric() === 'grade' ? 'Average' : 'Total' }}</th><th>Made up of</th></tr></thead>
                     <tbody>
-                      @for (row of totals(); track $index) {
-                        <tr><td>{{ row.year }}</td><td>{{ row.label }}</td>
-                          <td>{{ row.value | number:'1.0-6' }} {{ unit() }}</td>
+                      @for (row of rows(); track $index) {
+                        <tr>
+                          <td>{{ row.total.year }}</td>
+                          <td>{{ row.total.label }}<small class="muted">{{ row.count }} estimates
+                            @if (row.total.carried) { · {{ row.total.carried }} carried forward }
+                            @if (row.total.derived && metric() === 'amount') { · {{ row.total.derived }} as ore × grade }
+                            @if (row.methods) { · {{ row.methods }} }</small></td>
+                          <td class="num">{{ fmt(row.value) }} {{ unit() }}</td>
                           <td><ul class="parts">
                             @for (part of row.parts; track $index) {
-                              <li>{{ part.occurrence }}{{ combine() ? ' (' + part.category + ')' : '' }}: {{ part.value | number:'1.0-6' }}
-                                @if (part.derived && metric() === 'amount') { <span class="carried">(ore × grade)</span> }
-                                @if (yearOf(part.date) !== row.year) { <span class="carried">(carried from {{ part.date }})</span> }
-                              </li>
+                              <li><button type="button" class="linkish" (click)="openFeature(part.occurrence)">{{ name(part.occurrence) }}</button>
+                                @if (part.group !== part.occurrence) { <span class="muted"> ({{ name(part.group) }})</span> }
+                                @if (combine()) { <span class="muted"> {{ label(part.category) }}</span> }:
+                                {{ fmt(part.value) }}
+                                @if (part.year !== row.total.year) { <span class="muted"> (from {{ part.date }})</span> }</li>
                             }
-                          </ul></td></tr>
+                            @if (row.more) { <li class="muted">and {{ row.more }} more</li> }
+                          </ul></td>
+                        </tr>
                       }
                     </tbody>
                   </table>
@@ -303,161 +207,194 @@ function sumByYear(points: EstimatePoint[], occurrences: MineralOccurrenceInfo[]
               </details>
             } @else {
               <details>
-                <summary>View estimate values ({{ rows().length }})</summary>
+                <summary>Estimates ({{ estimates().length }})</summary>
                 <div class="table-scroll">
-                  <table>
-                    <thead><tr><th scope="col">Date</th><th scope="col">Occurrence</th><th scope="col">Category</th><th scope="col">Method</th>
-                      <th scope="col">Value</th><th scope="col">Source</th></tr></thead>
+                  <table class="plain analysis-table">
+                    <thead><tr><th>Date</th><th>Occurrence</th><th>Category</th><th>Method</th><th>Value</th></tr></thead>
                     <tbody>
-                      @for (row of rows(); track $index) {
-                        <tr><td>{{ row.date }}</td><td>{{ row.occurrence }}</td><td>{{ row.category }}</td><td>{{ row.method }}</td>
-                          <td>{{ row.value | number:'1.0-6' }} {{ unit() }}
-                            @if (row.derived && metric() === 'amount') { <span class="carried">(ore × grade)</span> }</td>
-                          <td>{{ row.source ?? '–' }}</td></tr>
+                      @for (e of estimates(); track $index) {
+                        <tr><td>{{ e.point.date }}</td><td>{{ name(e.point.occurrence) }}</td><td>{{ label(e.point.category) }}</td>
+                          <td>{{ label(e.point.method) }}</td>
+                          <td class="num">{{ fmt(e.value) }} {{ unit() }}@if (e.derived) { <small class="muted"> ore × grade</small> }</td></tr>
                       }
                     </tbody>
                   </table>
                 </div>
               </details>
             }
+          } @else {
+            <p>No values for this measure.</p>
           }
         }
-      </main>
+      </div>
     </dialog>
   `,
-  styles: [ANALYSIS_DIALOG_STYLES],
 })
 export class ResourceAnalysis {
-  readonly occurrence = input.required<MineralOccurrenceInfo>();
+  readonly request = input.required<AnalysisRequest>();
   readonly closed = output();
-  private readonly wfs = inject(WfsService);
-  private readonly dialogElement = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly state = inject(StateService);
+  private readonly dataService = inject(DataService);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  protected readonly tree = resource({
-    params: () => this.occurrence(),
-    loader: ({ params, abortSignal }) => this.wfs.occurrenceTree(params, abortSignal),
-  });
-  protected readonly occurrenceCount = computed(() => this.tree.hasValue() ? this.tree.value().length : 0);
-  private readonly points = computed(() => this.tree.hasValue() ? estimatePoints(this.tree.value()) : []);
-  protected readonly commodities = computed(() => [...new Set(this.points()
-    .filter((point) => METRICS.some(({ key }) => this.hasValue(point, key)))
-    .map((point) => point.commodity))].sort((a, b) => a.localeCompare(b)));
+  /** the map's extent and filters when the dialog opened (the map is behind it) */
+  protected readonly bounds = this.state.viewBounds();
+  private readonly visible = this.state.visible();
+  protected readonly filterText = this.state.filtered() ? "Occurrences that pass the map's filters." : '';
 
-  private readonly modeChoice = signal<ViewMode>('total');
-  protected readonly mode = computed<ViewMode>(() => this.occurrenceCount() > 1 ? this.modeChoice() : 'individual');
+  protected readonly isArea = computed(() => 'area' in this.request());
+  protected readonly area = signal<Area>(this.bounds ? 'view' : 'all');
+  protected readonly view = signal<View>('total');
   protected readonly combine = signal(true);
+  protected readonly commodityChoice = signal<string | null>(null);
+  protected readonly metricChoice = signal<Metric>('amount');
+  protected readonly unitChoice = signal<string | null>(null);
 
-  private readonly commodityChoice = signal('');
-  protected readonly commodity = computed(() => {
-    const choices = this.commodities();
-    return choices.includes(this.commodityChoice()) ? this.commodityChoice() : choices[0] ?? '';
+  private readonly data = computed(() => this.dataService.data()!);
+  protected readonly title = computed(() => {
+    const r = this.request();
+    if ('occurrence' in r) return this.name(r.occurrence);
+    return this.area() === 'view' ? 'Occurrences in the map view' : 'Occurrences on the whole map';
   });
-  private readonly commodityPoints = computed(() => this.points().filter((point) => point.commodity === this.commodity()));
-  private readonly metricChoice = signal<Metric>('amount');
-  protected readonly availableMetrics = computed(() => METRICS.filter(({ key }) => this.mode() === 'total' && key === 'grade'
-    ? this.commodityPoints().some((point) => inTonnes(point.quantities.amount) !== undefined && inTonnes(point.quantities.ore) !== undefined)
-    : this.commodityPoints().some((point) => this.hasValue(point, key))));
-  protected readonly metric = computed(() => {
-    const metrics = this.availableMetrics();
-    return metrics.some(({ key }) => key === this.metricChoice()) ? this.metricChoice() : metrics[0]?.key ?? 'amount';
+  private readonly roots = computed(() => {
+    const r = this.request();
+    if ('occurrence' in r) return [r.occurrence];
+    const b = this.area() === 'view' ? this.bounds : null;
+    return this.data()
+      .ofType('er:MineralOccurrence')
+      .filter((f) => {
+        if (!this.visible.has(f.properties.identifier)) return false;
+        const c = f.geometry?.coordinates;
+        return !b || (!!c && c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]);
+      })
+      .map((f) => f.properties.identifier);
+  });
+  protected readonly result = computed(() =>
+    resourceTotals(this.data(), { roots: this.roots(), commodity: this.commodityChoice(), combine: this.combine() }),
+  );
+
+  /** each estimate as reported, for the "each estimate" view */
+  private readonly points = computed(() => {
+    const commodity = this.result().commodity;
+    if (this.view() !== 'each' || !commodity) return [];
+    return estimatePoints(this.data(), withDescendants(this.data(), this.roots())).filter((p) => p.commodity === commodity);
+  });
+
+  protected readonly metrics = computed(() =>
+    METRICS.filter(({ key }) =>
+      this.view() === 'total'
+        ? this.result().totals.some((t) => totalValue(key, t) !== null)
+        : reportedValues(this.points(), key).length > 0,
+    ),
+  );
+  protected readonly metric = computed<Metric>(() => {
+    const ms = this.metrics();
+    return ms.some((m) => m.key === this.metricChoice()) ? this.metricChoice() : (ms[0]?.key ?? 'amount');
   });
   protected readonly metricLabel = computed(() => {
-    const metric = METRICS.find(({ key }) => key === this.metric());
-    return this.mode() === 'total' ? metric?.totalLabel : metric?.label;
+    const m = METRICS.find((x) => x.key === this.metric());
+    return this.view() === 'total' ? m?.total : m?.label;
   });
-  protected readonly unitChoice = signal<string | null>(null);
-  /** Units reported for the metric; totals are converted, so they offer only units they can convert to. */
+  /** Totals are converted, so they offer the units they can convert to; single estimates offer what was reported. */
   protected readonly units = computed(() => {
+    const metric = this.metric();
+    if (this.view() === 'total') return this.result().units[metric].filter((u) => unitFactor(metric, u));
     const counts = new Map<string, number>();
-    for (const point of this.commodityPoints()) {
-      const quantity = point.quantities[this.metric()];
-      if (!quantity || !Number.isFinite(quantity.value)) continue;
-      const unit = quantity.uom ?? '';
-      if (this.mode() === 'total' && !unitFactor(this.metric(), unit)) continue;
-      counts.set(unit, (counts.get(unit) ?? 0) + 1);
-    }
-    return [...counts].sort((a, b) => b[1] - a[1]).map(([unit]) => unit);
+    for (const v of reportedValues(this.points(), metric)) counts.set(v.uom, (counts.get(v.uom) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([u]) => u);
   });
   protected readonly unit = computed(() => {
     const choice = this.unitChoice();
-    return choice !== null && this.units().includes(choice) ? choice : this.units()[0] ?? '';
+    return choice !== null && this.units().includes(choice) ? choice : (this.units()[0] ?? '');
   });
-  protected readonly rows = computed(() => {
-    const rows = this.commodityPoints().flatMap((point): ValueRow[] => {
-      const quantity = point.quantities[this.metric()];
-      return quantity && Number.isFinite(quantity.value) && (quantity.uom ?? '') === this.unit()
-        ? [{ ...point, value: quantity.value }] : [];
-    });
-    return rows.sort((a, b) => b.time - a.time);
-  });
-  protected readonly hasDerived = computed(() => this.mode() === 'total'
-    ? this.totalGroups().some((group) => group.parts.some((part) => part.derived))
-    : this.rows().some((row) => row.derived));
 
-  private readonly totalGroups = computed(() => this.mode() === 'total' && this.tree.hasValue()
-    ? sumByYear(this.commodityPoints(), this.tree.value(), this.combine()) : []);
-  /** Yearly totals for the chosen metric and unit. */
-  protected readonly totals = computed(() => {
+  protected readonly rows = computed(() => {
     const metric = this.metric();
     const factor = unitFactor(metric, this.unit());
-    if (!factor) return [];
-    return this.totalGroups().flatMap((group) => {
-      const parts = group.parts.flatMap((part) => {
-        const tonnes = metric === 'amount' ? part.amountT
-          : metric === 'ore' ? part.oreT
-          : part.amountT !== undefined && part.oreT ? part.amountT / part.oreT : undefined;
-        return tonnes === undefined ? [] : [{ ...part, value: tonnes / factor }];
+    if (this.view() !== 'total' || !factor) return [];
+    return this.result().totals.flatMap((total) => {
+      const value = totalValue(metric, total);
+      if (value === null) return [];
+      const parts = total.parts.flatMap((p) => {
+        const v = partValue(metric, p);
+        return v === null ? [] : [{ ...p, value: v / factor }];
       });
-      if (!parts.length) return [];
-      const value = metric === 'grade'
-        ? parts.reduce((sum, part) => sum + part.amountT!, 0) / parts.reduce((sum, part) => sum + part.oreT!, 0) / factor
-        : parts.reduce((sum, part) => sum + part.value, 0);
-      return [{ ...group, parts, value }];
+      const count = metric === 'amount' ? total.amount.parts : metric === 'ore' ? total.ore.parts : total.grade.parts;
+      // name the classification methods only when a total mixes them
+      const methods = total.methods.length > 1 ? total.methods.map((m) => `${m.parts} ${this.label(m.method)}`).join(', ') : '';
+      return [{ total, value: value / factor, parts: parts.slice(0, PARTS_SHOWN), more: Math.max(0, parts.length - PARTS_SHOWN), count, methods }];
     });
   });
+  protected readonly estimates = computed(() =>
+    reportedValues(this.points(), this.metric())
+      .filter((v) => v.uom === this.unit())
+      .sort((a, b) => b.point.time - a.point.time),
+  );
+  protected readonly hasDerived = computed(() => this.result().totals.some((t) => t.derived > 0));
 
-  protected readonly chartSeries = computed((): ChartSeries[] => {
-    const groups = new Map<string, ChartSeries>();
-    const source = this.mode() === 'total'
-      ? this.totals()
-      : this.rows().map((row) => ({ ...row, label: `${row.occurrence} · ${row.category} · ${row.method}` }));
-    for (const row of source) {
-      const series = groups.get(row.series) ?? { key: row.series, label: row.label, points: [] };
-      groups.set(row.series, series);
-      series.points.push({ time: row.time, date: row.date, value: row.value });
+  protected readonly series = computed((): TrendSeries[] => {
+    const groups = new Map<string, TrendSeries>();
+    const add = (key: string, label: string, time: number, date: string, value: number) => {
+      const s = groups.get(key) ?? groups.set(key, { key, label, points: [] }).get(key)!;
+      s.points.push({ time, date, value });
+    };
+    if (this.view() === 'total') {
+      for (const { total, value } of this.rows()) add(total.series, total.label, total.time, total.date, value);
+    } else {
+      const several = new Set(this.estimates().map((e) => e.point.occurrence)).size > 1;
+      for (const { point: p, value } of this.estimates()) {
+        const label = `${several ? `${this.name(p.occurrence)} · ` : ''}${this.label(p.category)} · ${this.label(p.method)}`;
+        add(`${p.occurrence}|${p.kind}|${p.category}|${p.method}`, label, p.time, p.date, value);
+      }
     }
     return [...groups.values()];
   });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    afterNextRender(() => showOverMap(this.dialogElement().nativeElement, destroyRef));
+    afterNextRender(() => showOverMap(this.dialog().nativeElement, destroyRef));
   }
 
-  protected yearOf(date: string): number {
-    return yearOf(Date.parse(date));
+  protected label(href: string): string {
+    return measureLabel(this.data(), href, this.state.lang());
   }
 
-  protected chooseMode(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    if (value === 'total' || value === 'individual') this.modeChoice.set(value);
-    this.unitChoice.set(null);
+  protected name(identifier: string): string {
+    return this.data().summary(identifier)?.name ?? identifier;
   }
 
-  protected chooseCommodity(event: Event): void {
-    this.commodityChoice.set((event.target as HTMLSelectElement).value);
-    this.unitChoice.set(null);
+  protected fmt(v: number): string {
+    return num(v, 4);
   }
 
-  protected chooseMetric(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    const choice = METRICS.find((metric) => metric.key === value);
-    if (choice) this.metricChoice.set(choice.key);
-    this.unitChoice.set(null);
+  protected openFeature(identifier: string): void {
+    this.dialog().nativeElement.close();
+    this.state.open(identifier, { zoom: true });
   }
+}
 
-  private hasValue(point: EstimatePoint, metric: Metric): boolean {
-    const quantity = point.quantities[metric];
-    return !!quantity && Number.isFinite(quantity.value);
+/** Keeps a dialog over the map pane (.map-area) as it resizes, and opens it modally (as upstream). */
+function showOverMap(dialog: HTMLDialogElement, destroyRef: DestroyRef): void {
+  const area = document.querySelector<HTMLElement>('.map-area');
+  if (area) {
+    const place = () => {
+      const rect = area.getBoundingClientRect();
+      // on a narrow screen the map pane can be mostly off-screen: use the whole window instead
+      const shown = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+      const r = shown < 480 ? { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight } : rect;
+      dialog.style.setProperty('--area-top', `${r.top}px`);
+      dialog.style.setProperty('--area-left', `${r.left}px`);
+      dialog.style.setProperty('--area-width', `${r.width}px`);
+      dialog.style.setProperty('--area-height', `${r.height}px`);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(area);
+    window.addEventListener('resize', place);
+    destroyRef.onDestroy(() => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    });
   }
+  dialog.showModal();
 }

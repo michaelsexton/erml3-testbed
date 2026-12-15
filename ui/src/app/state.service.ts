@@ -1,139 +1,183 @@
-import { Injectable, computed, inject, resource, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
-import {
-  DepositFilter, LayerDef, MineFilter, NO_DEPOSIT_FILTER, NO_MINE_FILTER, OVERLAY_LAYERS, depositFilterCql, mineFilterCql,
-} from './config';
-import { ChildOccurrence, FeatureHit } from './models';
-import { WfsService } from './wfs.service';
+import { ColourBy, OCCURRENCE_TYPE_CLASSES, OVERLAYS } from './config';
+import { DataService } from './data.service';
+import type { Summary } from './dataset';
+import type { Provenance } from './erml-schema';
+import { footprint } from './dataset';
 
-export type LeftPane = 'layers' | 'about' | null;
-export type RightPane = 'search' | 'info' | null;
+export type LeftPane = 'explore' | 'model' | 'vocab' | 'about' | null;
+export type RightPane = 'info' | 'search' | null;
+export type InfoTab = 'overview' | 'record' | 'links' | 'gml' | 'json';
 
-export type Basemap = 'osm' | 'satellite' | 'none';
+/** Map and list filters. Vocabulary filters include narrower concepts (SKOS broader/narrower). */
+export interface Filters {
+  /** commodity term (CGI commodity-code); a group such as "precious metal" takes its members */
+  commodity: string | null;
+  /** ICS unit: mineralisation age overlaps it */
+  age: string | null;
+  /** deposit type, group or environment (GA deposit classification) */
+  model: string | null;
+  /** any vocabulary term, or a geologic unit or province: features that use or point at it */
+  term: string | null;
+  /** where the values come from: Geoscience Australia or synthetic; null for both */
+  source: Provenance | null;
+  /** er:type slugs of mineral occurrences shown */
+  kinds: string[];
+}
+
+/** Scope of the resource analysis dialog. */
+export type AnalysisRequest = { occurrence: string } | { area: true };
+
+const NO_FILTERS: Filters = {
+  commodity: null, age: null, model: null, term: null, source: null,
+  kinds: OCCURRENCE_TYPE_CLASSES.map((c) => c.key),
+};
 
 /** Application state shared by the menu, panels and map (signals, so the zoneless app re-renders). */
 @Injectable({ providedIn: 'root' })
 export class StateService {
-  readonly leftPane = signal<LeftPane>('layers');
+  private readonly dataService = inject(DataService);
+  private readonly data = this.dataService.data;
+
+  readonly leftPane = signal<LeftPane>('explore');
   readonly rightPane = signal<RightPane>(null);
+  readonly infoTab = signal<InfoTab>('overview');
+  readonly timeline = signal(true);
 
-  readonly basemap = signal<Basemap>('osm');
-  readonly layers = signal<LayerDef[]>(OVERLAY_LAYERS.map((l) => ({ ...l })));
-  /** Status / commodity filter on the Mines layer (drawn and clicked through erl:MineView). */
-  readonly mineFilter = signal<MineFilter>(NO_MINE_FILTER);
-  readonly mineCql = computed(() => mineFilterCql(this.mineFilter()));
-  /** Commodity filter on the deposits layer (drawn and clicked through erl:MineralOccurrenceView). */
-  readonly depositFilter = signal<DepositFilter>(NO_DEPOSIT_FILTER);
-  readonly depositCql = computed(() => depositFilterCql(this.depositFilter()));
+  readonly colourBy = signal<ColourBy>('commodity');
+  /** language of ICS chart labels */
+  readonly lang = signal('en');
+  readonly layers = signal<Record<string, boolean>>(Object.fromEntries(OVERLAYS.map((l) => [l.key, l.visible])));
+  readonly basemap = signal(true);
 
-  /** Features found at the last map click (several when points overlap). */
-  readonly clickHits = signal<FeatureHit[]>([]);
-  readonly identifying = signal(false);
-  readonly identifyError = signal<string | null>(null);
-  /** Feature shown in the information section. */
-  readonly selected = signal<FeatureHit | null>(null);
-  readonly childChoices = signal<ChildOccurrence[]>([]);
-  readonly loadingChild = signal(false);
-  readonly childError = signal<string | null>(null);
-  private childRequest = 0;
-  private readonly wfs = inject(WfsService);
-  readonly childOccurrences = resource({
-    params: () => {
-      const detail = this.selected()?.detail;
-      return detail?.kind === 'MineralOccurrence' ? detail : undefined;
-    },
-    loader: ({ params }) => this.wfs.findChildOccurrences(params),
-  });
-  private readonly isolatedGroup = signal<{ parent: FeatureHit; children: ChildOccurrence[] } | null>(null);
-  readonly isolatedFamily = computed(() => {
-    const group = this.isolatedGroup();
-    const hit = this.selected();
-    if (!group || !hit) return null;
-    const detail = hit.detail;
-    return hit.gmlId === group.parent.gmlId ||
-      (detail.kind === 'MineralOccurrence' &&
-        group.children.some((child) => child.identifier === detail.identifier))
-      ? group : null;
+  readonly filters = signal<Filters>(NO_FILTERS);
+  readonly filtered = computed(() => {
+    const f = this.filters();
+    return !!(f.commodity || f.age || f.model || f.term || f.source || f.kinds.length < NO_FILTERS.kinds.length);
   });
 
-  toggleChildrenOnly(): void {
-    if (this.isolatedFamily()) {
-      this.isolatedGroup.set(null);
-      return;
-    }
-    const parent = this.selected();
-    if (parent && this.childOccurrences.hasValue() && this.childOccurrences.value().length) {
-      this.isolatedGroup.set({ parent, children: this.childOccurrences.value() });
-    }
-  }
+  /** gml:identifier of the feature in the information pane, and the trail that led to it */
+  readonly selected = signal<string | null>(null);
+  readonly history = signal<string[]>([]);
+  readonly selectedFeature = computed(() => this.data()?.get(this.selected() ?? undefined));
 
-  /** Search state is kept here so it survives switching to the info section and back. */
+  /** vocabulary concept shown in the vocabulary pane */
+  readonly concept = signal<string | null>(null);
+
+  /** features at the last map click, when several overlap */
+  readonly clickHits = signal<string[]>([]);
   readonly searchText = signal('');
-  readonly searchResults = signal<FeatureHit[] | null>(null);
 
-  /** Map view extent, lon/lat [west, south, east, north] (set by the map on every move). */
-  readonly viewExtent = signal<[number, number, number, number] | null>(null);
-  /** The menu bar's Analyse Resources dialog is open. */
-  readonly areaAnalysisOpen = signal(false);
+  /** one-shot request for the map to show a place or an extent */
+  readonly zoomRequest = signal<{ center?: [number, number]; bounds?: [number, number, number, number]; at: number } | null>(null);
+  /** the map's extent [west, south, east, north], kept up to date by the map */
+  readonly viewBounds = signal<[number, number, number, number] | null>(null);
 
-  /** One-shot request for the map to centre on a location (lon/lat). */
-  readonly zoomRequest = signal<{ lonLat: [number, number]; at: number } | null>(null);
+  /** what the resource analysis totals: one occurrence and its descendants, or the occurrences on the map */
+  readonly analysis = signal<AnalysisRequest | null>(null);
+
+  /** Identifiers of the features that pass the filters (every type). */
+  readonly visible = computed(() => {
+    const data = this.data();
+    const out = new Set<string>();
+    if (!data) return out;
+    const f = this.filters();
+    const vocab = data.vocab;
+    const commodities = f.commodity ? vocab.descendants(f.commodity) : null;
+    const models = f.model ? vocab.descendants(f.model) : null;
+    const unit = f.age ? vocab.icsUnit(f.age) : undefined;
+    const using = f.term ? data.using(f.term) : null;
+    const kinds = new Set(f.kinds);
+    const ageOk = (s: Summary): boolean =>
+      !unit || (s.older !== undefined && s.older >= unit.end && (s.younger ?? s.older) <= unit.begin);
+
+    for (const s of data.summaries.values()) {
+      if (s.type === 'er:MineralSystem') continue;
+      if (f.source && s.provenance !== f.source) continue;
+      if (s.type === 'er:MineralOccurrence' && !kinds.has(s.kind ?? '')) continue;
+      if (commodities && !s.commodities.some((c) => commodities.has(c))) continue;
+      if (models && !s.models.some((m) => models.has(m))) continue;
+      if (unit) {
+        const deposits = s.type === 'er:MineralOccurrence' ? [s] : s.deposits.map((d) => data.summary(d)!).filter(Boolean);
+        if (!deposits.some(ageOk)) continue;
+      }
+      if (using && !using.has(s.identifier)) continue;
+      out.add(s.identifier);
+    }
+    // a mineral system shows while any of its resources does (or when it uses the term itself)
+    for (const s of data.summaries.values()) {
+      if (s.type !== 'er:MineralSystem') continue;
+      if (f.source && s.provenance !== f.source) continue;
+      if (using?.has(s.identifier) || s.deposits.some((d) => out.has(d))) out.add(s.identifier);
+    }
+    return out;
+  });
 
   toggleLeft(pane: Exclude<LeftPane, null>): void {
     this.leftPane.update((cur) => (cur === pane ? null : pane));
   }
 
-  toggleSearch(): void {
-    this.rightPane.update((cur) => (cur === 'search' ? null : 'search'));
+  toggleRight(pane: Exclude<RightPane, null>): void {
+    this.rightPane.update((cur) => (cur === pane ? null : pane));
   }
 
-  updateLayer(name: string, change: Partial<LayerDef>): void {
-    this.layers.update((ls) => ls.map((l) => (l.name === name ? { ...l, ...change } : l)));
+  setFilter<K extends keyof Filters>(key: K, value: Filters[K]): void {
+    this.filters.update((f) => ({ ...f, [key]: value }));
   }
 
-  /** Show a feature in the information section, optionally centring the map on it. */
-  select(hit: FeatureHit, zoom = false): void {
-    this.clearChildNavigation();
-    this.selected.set(hit);
-    this.rightPane.set('info');
-    if (zoom && hit.lonLat) {
-      this.zoomRequest.set({ lonLat: hit.lonLat, at: Date.now() });
-    }
+  clearFilters(): void {
+    this.filters.set(NO_FILTERS);
   }
 
-  async openChild(child: ChildOccurrence): Promise<void> {
-    const selection = this.selected();
-    this.clearChildNavigation();
-    const request = this.childRequest;
-    this.loadingChild.set(true);
-    try {
-      const hit = await this.wfs.findMineralOccurrence(child.identifier);
-      if (request !== this.childRequest || selection !== this.selected() || this.rightPane() !== 'info') return;
-      if (hit) {
-        this.clickHits.set([]);
-        this.select(hit, true);
-      } else {
-        this.childError.set('This child is unavailable in the local dataset.');
-      }
-    } catch {
-      if (request === this.childRequest) this.childError.set('Could not load the child. Try again.');
-    } finally {
-      if (request === this.childRequest) this.loadingChild.set(false);
-    }
+  toggleLayer(key: string): void {
+    this.layers.update((l) => ({ ...l, [key]: !l[key] }));
   }
 
-  clearChildNavigation(): void {
-    this.childRequest++;
-    this.childChoices.set([]);
-    this.loadingChild.set(false);
-    this.childError.set(null);
-  }
-
-  closeInfo(): void {
-    this.isolatedGroup.set(null);
-    this.clearChildNavigation();
-    this.selected.set(null);
+  /** Shows a feature in the information pane; optionally moves the map to it. */
+  open(identifier: string, options: { zoom?: boolean; tab?: InfoTab } = {}): void {
+    const current = this.selected();
+    if (current && current !== identifier) this.history.update((h) => [...h.slice(-30), current]);
+    this.selected.set(identifier);
     this.clickHits.set([]);
-    this.rightPane.set(this.searchResults() ? 'search' : null);
+    this.rightPane.set('info');
+    if (options.tab) this.infoTab.set(options.tab);
+    if (options.zoom) this.zoomTo(identifier);
+  }
+
+  back(): void {
+    const trail = this.history();
+    if (!trail.length) return;
+    this.history.set(trail.slice(0, -1));
+    this.selected.set(trail.at(-1)!);
+    this.zoomTo(trail.at(-1)!);
+  }
+
+  close(): void {
+    this.selected.set(null);
+    this.history.set([]);
+    this.rightPane.set(null);
+  }
+
+  zoomTo(identifier: string): void {
+    const data = this.data();
+    const s = data?.summary(identifier);
+    if (!data || !s) return;
+    if (s.coordinates) {
+      this.zoomRequest.set({ center: s.coordinates, at: Date.now() });
+      return;
+    }
+    const points = s.deposits.map((d) => data.summary(d)?.coordinates).filter((c): c is [number, number] => !!c);
+    if (!points.length) return;
+    const ring = footprint(points);
+    const xs = ring.map((p) => p[0]);
+    const ys = ring.map((p) => p[1]);
+    this.zoomRequest.set({ bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], at: Date.now() });
+  }
+
+  /** Shows a vocabulary concept in the vocabulary pane. */
+  showConcept(href: string): void {
+    this.concept.set(href);
+    this.leftPane.set('vocab');
   }
 }

@@ -1,92 +1,63 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 
-import { OVERLAY_LAYERS } from './config';
+import { TYPE_LABELS } from './config';
+import { DataService } from './data.service';
 import { StateService } from './state.service';
-import { WfsService } from './wfs.service';
+import { TermChip } from './term-chip';
 
+/** Finds features by name, gml:identifier or gml:id, and vocabulary terms by label. */
 @Component({
   selector: 'app-search-panel',
+  imports: [TermChip],
   template: `
     <h2>Search</h2>
-    <form class="search" (submit)="$event.preventDefault(); run()">
-      <input type="search" placeholder="Name, e.g. Kalgoorlie" aria-label="Search by name"
-             [value]="state.searchText()" (input)="state.searchText.set($any($event.target).value)" />
-      <select aria-label="Feature type" [value]="scope()" (change)="scope.set($any($event.target).value)">
-        <option value="all">All</option>
-        @for (t of types; track t.name) { <option [value]="t.name">{{ label(t.name) }}</option> }
-      </select>
-      <button type="submit" [disabled]="busy() || !state.searchText().trim()">Search</button>
-    </form>
-
-    @if (busy()) { <p class="status">Searching…</p> }
-    @if (error()) { <p class="status error">{{ error() }}</p> }
-
-    @if (state.searchResults(); as results) {
-      @if (results.length === 0) {
-        <p class="status">No matches.</p>
-      } @else {
-        <p class="status">{{ results.length }} result{{ results.length === 1 ? '' : 's' }}</p>
-        <ul class="results">
-          @for (hit of results; track hit.typeName + hit.gmlId) {
-            <li>
-              <button type="button" (click)="state.clickHits.set([]); state.select(hit, true)">
-                @if (hit.detail.kind === 'Mine') {
-                  <span class="badge mine">Mine</span>
-                } @else if (hit.detail.kind === 'MineralOccurrence' && hit.detail.type) {
-                  <span class="badge">{{ hit.detail.type.title || hit.detail.type.href?.split('/').pop() }}</span>
-                }
-                <span class="name">{{ hit.name }}</span>
-              </button>
-            </li>
+    <input class="search" type="search" placeholder="Name, identifier or term…" autofocus
+           [value]="state.searchText()" (input)="state.searchText.set($any($event.target).value)" />
+    @if (q().length > 1) {
+      <h3>Features <span class="count">{{ features().length }}</span></h3>
+      <ul class="plain results">
+        @for (r of features().slice(0, 60); track r.identifier) {
+          <li><button type="button" class="linkish" (click)="state.open(r.identifier, { zoom: true })">{{ r.name }}</button>
+            <small class="muted">{{ r.type }}</small></li>
+        }
+      </ul>
+      @if (concepts().length) {
+        <h3>Vocabulary terms</h3>
+        <ul class="plain">
+          @for (c of concepts(); track c.href) {
+            <li><app-term [ref]="{ href: c.href }" /> <small class="muted">{{ c.scheme }} · used by {{ c.used }}</small></li>
           }
         </ul>
       }
+    } @else {
+      <p class="note">Try “gold”, “Ironstone”, “mine/2000”, “Neoarchean” or “tailings”.</p>
     }
-  `,
-  styles: `
-    h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
-    .search { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; }
-    .search input { grid-column: 1 / -1; }
-    input, select, button { font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--line-strong); border-radius: 4px; }
-    button[type="submit"] { background: var(--cgi-purple); color: #fff; border-color: var(--cgi-purple); cursor: pointer; }
-    button[type="submit"]:disabled { background: var(--line-strong); border-color: var(--line-strong); cursor: default; }
-    .status { font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0.3rem; }
-    .error { color: var(--error); }
-    .results { list-style: none; padding: 0; margin: 0; }
-    .results button {
-      display: flex; gap: 0.5rem; align-items: center; width: 100%; text-align: left;
-      background: none; border: 0; border-bottom: 1px solid var(--line); padding: 0.45rem 0.2rem; cursor: pointer;
-    }
-    .results button:hover { background: var(--hover); }
-    .badge { font-size: 0.7rem; padding: 0.1rem 0.35rem; border-radius: 3px; background: var(--cgi-purple); color: #fff; white-space: nowrap; }
-    .badge.mine { background: var(--cgi-indigo); }
-    .name { font-size: 0.9rem; }
   `,
 })
 export class SearchPanel {
   protected readonly state = inject(StateService);
-  private readonly wfs = inject(WfsService);
-  protected readonly types = OVERLAY_LAYERS.filter((l) => l.queryable);
-  protected readonly scope = signal<string>('all');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  private readonly dataService = inject(DataService);
+  protected readonly q = computed(() => this.state.searchText().trim().toLowerCase());
 
-  protected label(typeName: string): string {
-    return typeName === 'er:Mine' ? 'Mine' : typeName === 'er:MineralOccurrence' ? 'Mineral occurrence' : typeName;
-  }
+  protected readonly features = computed(() => {
+    const data = this.dataService.data();
+    const q = this.q();
+    if (!data || q.length < 2) return [];
+    return [...data.summaries.values()]
+      .filter((s) => s.name.toLowerCase().includes(q) || s.identifier.toLowerCase().includes(q) || s.id.includes(q))
+      .map((s) => ({ identifier: s.identifier, name: s.name, type: TYPE_LABELS[s.type], starts: s.name.toLowerCase().startsWith(q) }))
+      .sort((a, b) => Number(b.starts) - Number(a.starts) || a.name.localeCompare(b.name));
+  });
 
-  protected async run(): Promise<void> {
-    const text = this.state.searchText().trim();
-    if (!text) return;
-    const types = this.scope() === 'all' ? this.types.map((t) => t.name) : [this.scope()];
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      this.state.searchResults.set(await this.wfs.search(text, types));
-    } catch (e) {
-      this.error.set(e instanceof Error ? e.message : String(e));
-    } finally {
-      this.busy.set(false);
-    }
-  }
+  protected readonly concepts = computed(() => {
+    const data = this.dataService.data();
+    const q = this.q();
+    if (!data || q.length < 2) return [];
+    const vocab = data.vocab;
+    return Object.entries(vocab.concepts)
+      .filter(([href, c]) => (data.usage.has(href) || vocab.isIcs(href)) && (c.label.toLowerCase().includes(q) || Object.values(c.labels ?? {}).some((l) => l.toLowerCase().includes(q))))
+      .map(([href, c]) => ({ href, scheme: vocab.schemes[c.scheme]?.title ?? '', used: data.using(href).size }))
+      .sort((a, b) => b.used - a.used)
+      .slice(0, 20);
+  });
 }

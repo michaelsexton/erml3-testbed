@@ -1,3 +1,14 @@
+# schemas imported by the ERML XSDs, fetched by tools/validate-gml.mjs
+.cache/
+# vocabulary sources fetched by tools/build_vocabularies.py --cache
+.vocab-cache/
+
+.DS_Store
+.idea
+__pycache__/
+.ga-cache/
+
+# GeoServer + PostgreSQL pipeline
 # local runtime (downloaded JRE + GeoServer) and Python env
 runtime/
 .venv/
@@ -6,11 +17,10 @@ geoserver_data/logs/
 geoserver_data/gwc/
 geoserver_data/app-schema-cache/
 geoserver_data/temp/
-reference/schema-cache/
-
-
-.DS_Store
-.idea
-# GeoServer + PostgreSQL pipeline: GA WFS response cache and GeoPackage builds
+geoserver_data/legendsamples/*
+!geoserver_data/legendsamples/generic.png
+geoserver/target/
+geoserver/.spotless-index
+# GA WFS response cache and GeoPackage builds of tools/harvest_ga_wfs.py
 data/raw/
 data/*.gpkg

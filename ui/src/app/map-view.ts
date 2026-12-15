@@ -1,293 +1,190 @@
-import {
-  Component, DestroyRef, ElementRef, afterNextRender, effect, inject, viewChild,
-} from '@angular/core';
-import Feature from 'ol/Feature';
-import OlMap from 'ol/Map';
-import View from 'ol/View';
-import { ScaleLine, defaults as defaultControls } from 'ol/control';
-import { Point } from 'ol/geom';
-import { boundingExtent } from 'ol/extent';
-import ImageLayer from 'ol/layer/Image';
-import TileLayer from 'ol/layer/Tile';
-import VectorLayer from 'ol/layer/Vector';
-import { fromLonLat, toLonLat, transformExtent } from 'ol/proj';
-import ImageWMS from 'ol/source/ImageWMS';
-import OSM from 'ol/source/OSM';
-import XYZ from 'ol/source/XYZ';
-import VectorSource from 'ol/source/Vector';
-import { unByKey } from 'ol/Observable';
-import { Circle, Fill, Stroke, Style, Text } from 'ol/style';
+import { DOCUMENT } from '@angular/common';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { GeoJSONSource, Map as MapLibreMap, NavigationControl, PointLike, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 
-import { CLICK_TOLERANCE_PX, INITIAL_EXTENT_LONLAT, MINERAL_OCCURRENCE_LAYER, WMS_URL } from './config';
-import { ChildOccurrence } from './models';
+import { CLICK_TOLERANCE_PX, INITIAL_BOUNDS, MAPLIBRE_WORKER_PATH, TYPE_LABELS } from './config';
+import { DataService } from './data.service';
+import { chain, miningFeatures, occurrences, orientations, selectionLinks, systems } from './map-data';
+import type { Collection } from './map-data';
+import { CLICKABLE, IMAGE_PIXEL_RATIO, OVERLAY_LAYERS, SourceId, buildStyle, icons } from './map-style';
 import { StateService } from './state.service';
-import { WfsService } from './wfs.service';
 
 @Component({
   selector: 'app-map-view',
   template: `
     <div #mapEl class="map"></div>
-    @if (state.identifying()) {
-      <div class="busy">Identifying…</div>
+    @if (data.dataset.isLoading()) {
+      <div class="map-busy" role="status">Loading the ERML 3.0 dataset…</div>
+    }
+    @if (data.dataset.error(); as error) {
+      <div class="map-problem" role="alert"><strong>Could not load the dataset</strong><p>{{ error.message }}</p></div>
+    }
+    @if (hover(); as h) {
+      <div class="map-hover" [style.left.px]="h.x + 14" [style.top.px]="h.y + 10">
+        <strong>{{ h.name }}</strong><span>{{ h.type }}</span>
+      </div>
+    }
+    @if (state.clickHits().length > 1) {
+      <div class="map-hits" role="dialog" aria-label="Features here">
+        <header>{{ state.clickHits().length }} features here <button type="button" (click)="state.clickHits.set([])" aria-label="Close">×</button></header>
+        @for (id of state.clickHits(); track id) {
+          <button type="button" class="map-hit" (click)="state.open(id)">
+            <span>{{ name(id) }}</span><small>{{ typeOf(id) }}</small>
+          </button>
+        }
+      </div>
     }
   `,
   styles: `
     :host { position: absolute; inset: 0; display: block; }
     .map { position: absolute; inset: 0; }
-    .busy {
-      position: absolute; top: 0.6rem; left: 50%; transform: translateX(-50%);
-      background: rgba(20, 30, 40, 0.85); color: #fff; padding: 0.3rem 0.8rem; border-radius: 4px;
-      font-size: 0.85rem; pointer-events: none;
-    }
   `,
 })
 export class MapView {
   protected readonly state = inject(StateService);
-  private readonly wfs = inject(WfsService);
+  protected readonly data = inject(DataService);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly mapEl = viewChild.required<ElementRef<HTMLDivElement>>('mapEl');
+  private readonly siteBase = new URL('.', inject(DOCUMENT).baseURI).href;
 
-  private map?: OlMap;
-  private osmLayer?: TileLayer<OSM>;
-  private satelliteLayer?: TileLayer<XYZ>;
-  private readonly overlays = new Map<string, ImageLayer<ImageWMS>>();
-  private readonly marker = new VectorSource();
-  private readonly childPoints = new VectorSource<Feature<Point>>();
-  private childLayer?: VectorLayer<VectorSource<Feature<Point>>>;
-  private clickSequence = 0;
+  private map?: MapLibreMap;
+  private readonly ready = signal(false);
+  protected readonly hover = signal<{ x: number; y: number; name: string; type: string } | null>(null);
+
+  private readonly sourceData = computed(() => {
+    const data = this.data.data();
+    if (!data) return null;
+    const visible = this.state.visible();
+    const by = this.state.colourBy();
+    const links = selectionLinks(data, this.state.selected());
+    const out: Record<SourceId, Collection> = {
+      systems: systems(data, visible),
+      chain: chain(data, visible),
+      occurrences: occurrences(data, visible, by),
+      orientation: orientations(data, visible),
+      mines: miningFeatures(data, visible, 'er:Mine'),
+      plants: miningFeatures(data, visible, 'er:ProcessingPlant'),
+      links: links.lines,
+      'link-points': links.points,
+    };
+    return out;
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    setWorkerUrl(new URL(MAPLIBRE_WORKER_PATH, this.siteBase).href);
 
     afterNextRender(() => {
       this.createMap();
+      let fitted = false;
       // panes open and close around the map: keep the canvas sized to its container
-      const ro = new ResizeObserver(() => this.map?.updateSize());
+      const ro = new ResizeObserver(() => {
+        const map = this.map;
+        if (!map) return;
+        map.resize();
+        const { clientWidth, clientHeight } = this.mapEl().nativeElement;
+        if (!fitted && clientWidth > 0 && clientHeight > 0) {
+          map.fitBounds(INITIAL_BOUNDS, { animate: false });
+          fitted = true;
+        }
+      });
       ro.observe(this.host.nativeElement);
       destroyRef.onDestroy(() => {
         ro.disconnect();
-        this.map?.setTarget(undefined);
+        this.map?.remove();
       });
+    });
+
+    // each source is replaced only when its data changed
+    const last = new Map<string, Collection>();
+    effect(() => {
+      const all = this.sourceData();
+      if (!this.ready() || !all) return;
+      for (const [id, fc] of Object.entries(all)) {
+        if (last.get(id) === fc) continue;
+        this.map!.getSource<GeoJSONSource>(id)?.setData(fc);
+        last.set(id, fc);
+      }
     });
 
     effect(() => {
       const layers = this.state.layers();
-      const isolated = !!this.state.isolatedFamily();
-      for (const def of layers) {
-        const layer = this.overlays.get(def.name);
-        layer?.setVisible(def.visible && !isolated);
-        layer?.setOpacity(def.opacity);
+      if (!this.ready()) return;
+      for (const [key, ids] of Object.entries(OVERLAY_LAYERS)) {
+        for (const id of ids) this.map!.setLayoutProperty(id, 'visibility', layers[key] ? 'visible' : 'none');
       }
     });
 
     effect(() => {
-      // read both filters up front: the overlays don't exist on the first run
-      const filters = { mine: this.state.mineCql(), deposit: this.state.depositCql() };
-      for (const [name, layer] of this.overlays) {
-        const source = layer.getSource();
-        const cql = name === 'er:Mine' ? filters.mine : name === MINERAL_OCCURRENCE_LAYER ? filters.deposit : null;
-        if (source && (source.getParams()['CQL_FILTER'] ?? null) !== cql) {
-          source.updateParams({ CQL_FILTER: cql ?? undefined });
-        }
-      }
-    });
-
-    effect(() => {
-      const basemap = this.state.basemap();
-      this.osmLayer?.setVisible(basemap === 'osm');
-      this.satelliteLayer?.setVisible(basemap === 'satellite');
+      const on = this.state.basemap();
+      if (this.ready()) this.map!.setLayoutProperty('basemap', 'visibility', on ? 'visible' : 'none');
     });
 
     effect(() => {
       const req = this.state.zoomRequest();
-      const view = this.map?.getView();
-      if (req && view) {
-        view.animate({ center: fromLonLat(req.lonLat), zoom: Math.max(view.getZoom() ?? 4, 9), duration: 500 });
-      }
-    });
-
-    effect(() => {
-      const sel = this.state.selected();
-      const parent = this.state.isolatedFamily()?.parent;
-      this.marker.clear();
-      if (sel?.lonLat) {
-        this.marker.addFeature(new Feature(new Point(fromLonLat(sel.lonLat))));
-      }
-      if (parent?.lonLat && parent.gmlId !== sel?.gmlId) {
-        this.marker.addFeature(new Feature(new Point(fromLonLat(parent.lonLat))));
-      }
-    });
-
-    effect(() => {
-      const occurrences = this.state.childOccurrences;
-      const group = this.state.isolatedFamily();
-      this.childPoints.clear();
-      const children = group?.children ?? (occurrences.hasValue() ? occurrences.value() : []);
-      for (const hit of children) {
-        if (hit.lonLat) {
-          this.childPoints.addFeature(new Feature({ geometry: new Point(fromLonLat(hit.lonLat)), hit }));
-        }
-      }
-    });
-
-    effect(() => {
-      const group = this.state.isolatedFamily();
-      if (!group || !this.map) return;
-      const positions = [...group.children, group.parent].flatMap((hit) =>
-        hit.lonLat ? [fromLonLat(hit.lonLat)] : []);
-      if (positions.length) this.map.getView().fit(boundingExtent(positions), {
-        padding: [36, 36, 36, 36], maxZoom: 12, duration: 300,
-      });
+      if (!req || !this.map) return;
+      if (req.bounds) this.map.fitBounds(req.bounds, { padding: 40, maxZoom: 10, duration: 600 });
+      else if (req.center) this.map.easeTo({ center: req.center, zoom: Math.max(this.map.getZoom(), 8), duration: 600 });
     });
   }
 
-  /** CQL_FILTER for an overlay's WMS layer, from the layer filters (null: unfiltered). */
-  private layerCql(name: string): string | null {
-    return name === 'er:Mine' ? this.state.mineCql() :
-      name === MINERAL_OCCURRENCE_LAYER ? this.state.depositCql() : null;
+  protected name(identifier: string): string {
+    return this.data.data()?.summary(identifier)?.name ?? identifier;
+  }
+
+  protected typeOf(identifier: string): string {
+    const s = this.data.data()?.summary(identifier);
+    return s ? TYPE_LABELS[s.type] : '';
   }
 
   private createMap(): void {
-    this.osmLayer = new TileLayer({ source: new OSM(), visible: this.state.basemap() === 'osm' });
-    this.satelliteLayer = new TileLayer({
-      source: new XYZ({
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        attributions: 'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics, and the GIS User Community',
-        maxZoom: 19,
-        crossOrigin: 'anonymous',
-      }),
-      visible: this.state.basemap() === 'satellite',
+    const map = new MapLibreMap({
+      container: this.mapEl().nativeElement,
+      style: buildStyle(this.siteBase),
+      bounds: INITIAL_BOUNDS,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
     });
-    const overlayLayers = this.state.layers().map((def) => {
-      const layer = new ImageLayer({
-        source: new ImageWMS({
-          url: WMS_URL,
-          params: {
-            LAYERS: def.wmsLayer ?? def.name, STYLES: def.wmsStyle ?? '', FORMAT: 'image/png', TRANSPARENT: true,
-            ...(this.layerCql(def.name) ? { CQL_FILTER: this.layerCql(def.name) } : {}),
-          },
-          serverType: 'geoserver',
-          ratio: 1,
-        }),
-        visible: def.visible && !this.state.isolatedFamily(),
-        opacity: def.opacity,
-      });
-      layer.set('name', def.name);
-      this.overlays.set(def.name, layer);
-      return layer;
-    });
-    const childPointStyle = new Style({
-      image: new Circle({
-        radius: 6,
-        fill: new Fill({ color: '#5b1eb3' }),
-        stroke: new Stroke({ color: '#ffffff', width: 2 }),
-        declutterMode: 'none',
-      }),
-    });
-    const childLabel = new Text({
-      font: '600 12px sans-serif',
-      offsetX: 10,
-      textAlign: 'left',
-      fill: new Fill({ color: '#35115f' }),
-      stroke: new Stroke({ color: '#ffffff', width: 3 }),
-      padding: [2, 2, 2, 2],
-    });
-    const labelledChildStyles = [childPointStyle, new Style({ text: childLabel })];
-    this.childLayer = new VectorLayer({
-      source: this.childPoints,
-      declutter: true,
-      style: (feature) => {
-        if (!this.state.isolatedFamily()) return childPointStyle;
-        const child = feature.get('hit') as ChildOccurrence;
-        childLabel.setText(child.name);
-        return labelledChildStyles;
-      },
-    });
-    const markerLayer = new VectorLayer({
-      source: this.marker,
-      // CGI purple ring with a white halo, visible on any symbol colour
-      style: [
-        new Style({ image: new Circle({ radius: 12, stroke: new Stroke({ color: '#ffffff', width: 6 }) }) }),
-        new Style({ image: new Circle({ radius: 12, stroke: new Stroke({ color: '#5b1eb3', width: 3 }) }) }),
-      ],
-    });
-
-    this.map = new OlMap({
-      target: this.mapEl().nativeElement,
-      layers: [this.osmLayer, this.satelliteLayer, ...overlayLayers.reverse(), this.childLayer, markerLayer],
-      controls: defaultControls().extend([new ScaleLine()]),
-      view: new View({ center: fromLonLat([134, -27]), zoom: 4 }),
-    });
-    // fit to Australia once the map has a real size (the grid may not have laid out yet)
-    const fitInitial = () => {
-      const size = this.map?.getSize();
-      if (!size || size[0] === 0 || size[1] === 0) return false;
-      this.map!.getView().fit(transformExtent(INITIAL_EXTENT_LONLAT, 'EPSG:4326', 'EPSG:3857'), { size });
-      return true;
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
+    map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
+    map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
+    const keepBounds = () => {
+      const b = map.getBounds();
+      this.state.viewBounds.set([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
     };
-    if (!fitInitial()) {
-      const key = this.map.on('change:size', () => {
-        if (fitInitial()) unByKey(key);
-      });
-    }
-    this.map.on('singleclick', (evt) => void this.identify(evt.pixel));
-    this.map.on('moveend', () => {
-      const size = this.map?.getSize();
-      if (!size || !size[0] || !size[1]) return;
-      const [w, s, e, n] = transformExtent(this.map!.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326');
-      this.state.viewExtent.set([Math.max(w, -180), Math.max(s, -90), Math.min(e, 180), Math.min(n, 90)]);
+    map.on('load', () => {
+      for (const { id, image } of icons()) map.addImage(id, image, { pixelRatio: IMAGE_PIXEL_RATIO });
+      this.ready.set(true);
+      keepBounds();
     });
+    map.on('moveend', keepBounds);
+    map.on('click', (e) => this.identify([e.point.x, e.point.y]));
+    map.on('mousemove', (e) => {
+      const hit = this.query([e.point.x, e.point.y])[0];
+      map.getCanvas().style.cursor = hit ? 'pointer' : '';
+      this.hover.set(hit ? { x: e.point.x, y: e.point.y, name: this.name(hit), type: this.typeOf(hit) } : null);
+    });
+    map.on('mouseout', () => this.hover.set(null));
+    this.map = map;
   }
 
-  private async identify(pixel: number[]): Promise<void> {
-    const map = this.map;
-    if (!map) return;
-    const sequence = ++this.clickSequence;
-    this.state.identifying.set(false);
-    this.state.clearChildNavigation();
-    const children = map.getFeaturesAtPixel(pixel, {
-      layerFilter: (layer) => layer === this.childLayer,
-      hitTolerance: CLICK_TOLERANCE_PX,
-    }).map((feature) => feature.get('hit') as ChildOccurrence);
-    if (children.length) {
-      this.state.identifyError.set(null);
-      this.state.rightPane.set('info');
-      if (children.length === 1) {
-        void this.state.openChild(children[0]);
-      } else {
-        this.state.childChoices.set(children);
-      }
-      return;
-    }
-    if (this.state.isolatedFamily()) return;
-    const queryable = this.state.layers().filter((l) => l.visible && l.queryable).map((l) => l.name);
-    if (queryable.length === 0) return;
-
-    // click tolerance box, in lon/lat (GDA94 and WGS84 differ by ~1.5 m, far below the tolerance)
+  /** Identifiers of the features drawn within the click tolerance, topmost first. */
+  private query(pixel: [number, number]): string[] {
+    if (!this.ready()) return [];
     const t = CLICK_TOLERANCE_PX;
-    const a = toLonLat(map.getCoordinateFromPixel([pixel[0] - t, pixel[1] + t]));
-    const b = toLonLat(map.getCoordinateFromPixel([pixel[0] + t, pixel[1] - t]));
-    const bbox: [number, number, number, number] = [a[0], a[1], b[0], b[1]];
+    const box: [PointLike, PointLike] = [[pixel[0] - t, pixel[1] - t], [pixel[0] + t, pixel[1] + t]];
+    const layers = CLICKABLE.filter((id) => this.map!.getLayer(id) && this.map!.getLayoutProperty(id, 'visibility') !== 'none');
+    const points = this.map!.queryRenderedFeatures(box, { layers: layers.filter((l) => l !== 'systems-fill') });
+    // footprints only count when nothing else is under the pointer
+    const hits = points.length ? points : this.map!.queryRenderedFeatures(pixel, { layers: layers.filter((l) => l === 'systems-fill') });
+    return [...new Set(hits.map((f) => String(f.properties['id'])))].filter((id) => !!this.data.data()?.get(id));
+  }
 
-    this.state.identifying.set(true);
-    this.state.identifyError.set(null);
-    try {
-      const hits = await this.wfs.identify(queryable, bbox, {
-        mineCql: this.state.mineCql(), depositCql: this.state.depositCql(),
-      });
-      if (sequence !== this.clickSequence) return;
-      this.state.searchResults.set(null);  // the back link now leads to this click's features
-      this.state.clickHits.set(hits);
-      this.state.selected.set(hits.length === 1 ? hits[0] : null);
-      this.state.rightPane.set('info');
-    } catch (e) {
-      if (sequence !== this.clickSequence) return;
-      this.state.identifyError.set(e instanceof Error ? e.message : String(e));
-      this.state.clickHits.set([]);
-      this.state.selected.set(null);
-      this.state.rightPane.set('info');
-    } finally {
-      if (sequence === this.clickSequence) this.state.identifying.set(false);
-    }
+  private identify(pixel: [number, number]): void {
+    const hits = this.query(pixel);
+    if (hits.length === 1) this.state.open(hits[0]);
+    else this.state.clickHits.set(hits.slice(0, 30));
   }
 }
