@@ -146,6 +146,10 @@ def run(db: sqlite3.Connection, vocab, seed: int = 3) -> None:
     acts = db.execute("""SELECT a.id, a.mine_id, a.mineral_occurrence_id, o.shape
                          FROM mining_activity a JOIN mining_feature_occurrence o ON o.specification_id = a.id
                          ORDER BY a.id""").fetchall()
+    # GA's own waste and plants (tools/ga_plants_waste.py, run first) take the place of invented ones
+    ga_waste = {r[0] for r in db.execute("SELECT DISTINCT mining_activity_id FROM mining_waste "
+                                         "WHERE mining_activity_id IS NOT NULL")}
+    ga_plant_mines = {r[0] for r in db.execute("SELECT DISTINCT mine_id FROM processing_plant_mine")}
     for ma_id, mine_id, mo_id, mine_shape in acts:
         akey = ma_id.split(".", 1)[1]
         mtype = rng.choices(["open-pit-mining", "underground-mining"], weights=[3, 2])[0]
@@ -154,7 +158,7 @@ def run(db: sqlite3.Connection, vocab, seed: int = 3) -> None:
                    "WHERE id=?", (m_uri, vocab.label(m_uri), "mining_type_uri,mining_type_label", ma_id))
         bump("mining_activity.mining_type")
 
-        if rng.random() < 0.6:
+        if rng.random() < 0.6 and ma_id not in ga_waste:
             wtype = rng.choices([w for w, _ in WASTE_TYPES], weights=[n for _, n in WASTE_TYPES])[0]
             s_uri = vocab.concept(f"waste-storage/{WASTE_STORAGE[wtype]}")
             e_uri = vocab.concept(f"environmental-impact/{rng.choice(ENV_IMPACTS)}")
@@ -187,6 +191,8 @@ def run(db: sqlite3.Connection, vocab, seed: int = 3) -> None:
     for mine_id, name, status_uri, start, shape in mines:
         if rng.random() > 0.35 or not vocab.known(status_uri):  # no plant for mines without a CGI status
             continue
+        if mine_id in ga_plant_mines:  # GA names the plant this mine feeds
+            continue
         key = mine_id.split(".", 1)[1]
         pid = f"processingplant.{key}"
         insert(db, "processing_plant", id=pid, identifier=f"{ID_BASE}/processingplant/{key}",
@@ -206,12 +212,15 @@ def run(db: sqlite3.Connection, vocab, seed: int = 3) -> None:
         for n, step in enumerate(steps, start=1):
             t_uri = vocab.concept(f"mining-processing-activity/{step}")
             begin_year = rng.randint(1985, 2015)
-            insert(db, "processing_activity", id=f"processingactivity.{key}.{n}",
+            pa_id = f"processingactivity.{key}.{n}"
+            insert(db, "processing_activity", id=pa_id,
                    identifier=f"{ID_BASE}/processingactivity/{key}/{n}", plant_id=pid,
-                   processing_type_uri=t_uri, processing_type_label=vocab.label(t_uri),
+                   name=f"{vocab.label(t_uri).capitalize()} at {name} Processing Plant",
                    begin_date=f"{begin_year}-01-01", end_date=None,
                    ore_processed_value=round(ore[0] * rng.uniform(0.85, 1.0), 1) if ore[0] else None,
                    ore_processed_uom=ore[1], data_origin="synthetic")
+            insert(db, "processing_type", id=f"{pa_id}.type", processing_activity_id=pa_id, uri=t_uri,
+                   label=vocab.label(t_uri), data_origin="synthetic")
             bump("processing_activity")
 
     print("  synthetic fill: " + ", ".join(f"{k}={v}" for k, v in counts.items()))

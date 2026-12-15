@@ -1,0 +1,7 @@
+<layer>
+  <name>ProcessingActivity</name>
+  <id>LayerInfoImpl-er-ProcessingActivity</id>
+  <type>VECTOR</type>
+  <resource class="featureType"><id>FeatureTypeInfoImpl-er-ProcessingActivity</id></resource>
+  <enabled>true</enabled>
+</layer>

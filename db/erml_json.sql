@@ -7,8 +7,8 @@
 --
 -- Only values from Geoscience Australia are used: rows and columns the harvest filled with
 -- synthetic values (data_origin = 'synthetic', synthetic_fields) are left out, because the app
--- never mixes GA and synthetic values in one feature. ProcessingPlant and ProcessingActivity
--- have no GA source in the WFS harvest, so their views are empty.
+-- never mixes GA and synthetic values in one feature. Mining waste is inline in the activity that
+-- produced it (er:producedWaste); waste GA ties to no harvested activity is GeoServer-only.
 --
 -- Run by tools/pg_load.py after each load, with search_path set to the harvest schema. Functions
 -- name it (erml.), because materialized views run them with a safe search_path; pg_load.py
@@ -33,6 +33,14 @@ $$ SELECT jsonb_agg(c) FROM (
      UNION ALL
      SELECT jsonb_build_object('title', ga_title, 'onlineResource', ga_uri) WHERE ga_uri IS NOT NULL
    ) x $$;
+
+-- the GA plants the app shows: those it can place on the value chain, with a CGI status and at
+-- least one GA mine (er:relatedMine is required there); GeoServer's er:ProcessingPlant has them all
+CREATE FUNCTION erml_json.shown_plant(plant text) RETURNS boolean LANGUAGE sql STABLE AS
+$$ SELECT EXISTS (SELECT 1 FROM erml.processing_plant p JOIN erml.processing_plant_mine pm ON pm.plant_id = p.id
+                    JOIN erml.mine m ON m.id = pm.mine_id
+                   WHERE p.id = plant AND p.data_origin <> 'synthetic' AND m.data_origin <> 'synthetic'
+                     AND p.status_uri NOT LIKE 'http://www.opengis.net/def/nil/%') $$;
 
 -- ---------------------------------------------------------------------------- er:MineralOccurrence
 CREATE MATERIALIZED VIEW erml_json.mineral_occurrence AS
@@ -152,7 +160,10 @@ SELECT mi.id AS gml_id, 'er:Mine' AS feature_type, ST_Transform(mi.shape, 4326) 
     'relatedActivity', (SELECT jsonb_agg(erml_json.term(a.identifier,
                           'Mining of ' || COALESCE(a.deposit_title, mi.preferred_name) || ' at ' || mi.preferred_name
                           || COALESCE(', to ' || left(a.end_date::text, 4), '')) ORDER BY a.id)
-                        FROM mining_activity a WHERE a.mine_id = mi.id)
+                        FROM mining_activity a WHERE a.mine_id = mi.id),
+    'relatedPlant', (SELECT jsonb_agg(erml_json.term(p.identifier, p.plant_name) ORDER BY p.id)
+                     FROM erml.processing_plant_mine pm JOIN erml.processing_plant p ON p.id = pm.plant_id
+                     WHERE pm.mine_id = mi.id AND erml_json.shown_plant(p.id))
   ))
   -- er:startDate is nillable: an unknown start is kept as null (outside the strip)
   || jsonb_build_object('status', (SELECT jsonb_agg(jsonb_build_object(
@@ -180,6 +191,26 @@ SELECT a.id AS gml_id, 'er:MiningActivity' AS feature_type, ST_Transform(a.shape
     'sourceReference', erml_json.citations(a.id, a.ga_source_uri,
                          'Geoscience Australia mining activity ' || regexp_replace(a.ga_source_uri, '.*/', '')),
     'oreProcessed', erml_json.qty(a.ore_processed_value, a.ore_processed_uom),
+    'producedWaste', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                        'id', w.id,
+                        'description', w.description,
+                        'identifier', w.identifier,
+                        'name', w.name,
+                        'sourceReference', erml_json.citations(w.id, NULL, NULL),
+                        'wasteType', erml_json.term(w.waste_type_uri, w.waste_type_label),
+                        'material', (SELECT jsonb_agg(jsonb_build_object('description', wm.description) ORDER BY wm.id)
+                                     FROM erml.waste_material wm WHERE wm.mining_waste_id = w.id),
+                        'storageType', CASE WHEN w.storage_type_uri IS NULL THEN NULL
+                                       ELSE jsonb_build_array(erml_json.term(w.storage_type_uri, w.storage_type_label)) END,
+                        'miningWasteAmount', CASE WHEN w.waste_amount_value IS NULL THEN NULL ELSE jsonb_build_object(
+                          'miningWasteClassificationMethod', erml_json.term(w.waste_classification_method_uri, w.waste_classification_method_label),
+                          'waste', erml_json.qty(w.waste_amount_value, w.waste_amount_uom),
+                          'measureDetails', (SELECT jsonb_agg(jsonb_build_object('commodityOfInterest',
+                                               erml_json.term(wc.commodity_href, wc.commodity_title)) ORDER BY wc.id)
+                                             FROM erml.waste_commodity_measure wc WHERE wc.mining_waste_id = w.id)) END
+                      )) ORDER BY w.id)
+                    FROM erml.mining_waste w WHERE w.mining_activity_id = a.id AND w.data_origin <> 'synthetic'
+                      AND w.waste_type_uri LIKE 'http://example.org/erml3-test/vocab/%'),
     'producedMaterial', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                            'id', p.id,
                            -- the harvest's product type is synthetic; GA's figures are mine production,
@@ -205,13 +236,63 @@ SELECT a.id AS gml_id, 'er:MiningActivity' AS feature_type, ST_Transform(a.shape
 FROM mining_activity a
 WHERE a.data_origin <> 'synthetic';
 
--- ---------------------------------------------------------------------------- no GA source in the harvest
+-- ---------------------------------------------------------------------------- er:ProcessingPlant (GA ama:ProcessingPlants)
 CREATE MATERIALIZED VIEW erml_json.processing_plant AS
-SELECT NULL::text AS gml_id, 'er:ProcessingPlant'::text AS feature_type, NULL::geometry(Point, 4326) AS shape,
-       NULL::jsonb AS properties WHERE false;
+SELECT p.id AS gml_id, 'er:ProcessingPlant'::text AS feature_type, ST_Transform(p.shape, 4326) AS shape,
+  jsonb_strip_nulls(jsonb_build_object(
+    'description', p.description,
+    'identifier', p.identifier,
+    'name', p.plant_name,
+    'occurrence', jsonb_build_array(jsonb_build_object('id', 'mfo.' || p.id)),
+    'sourceReference', erml_json.citations(p.id, NULL, NULL),
+    'processingPlantName', jsonb_build_array(jsonb_build_object('isPreferred', true, 'processingPlantName', p.plant_name)),
+    'status', jsonb_build_array(erml_json.term(p.status_uri, p.status_label)),
+    'relatedActivity', (SELECT jsonb_agg(erml_json.term(a.identifier, a.name) ORDER BY a.id)
+                        FROM erml.processing_activity a WHERE a.plant_id = p.id),
+    'relatedMine', (SELECT jsonb_agg(erml_json.term(m.identifier, m.preferred_name) ORDER BY m.id)
+                    FROM erml.processing_plant_mine pm JOIN erml.mine m ON m.id = pm.mine_id
+                    WHERE pm.plant_id = p.id AND m.data_origin <> 'synthetic')
+  )) AS properties
+FROM erml.processing_plant p
+WHERE erml_json.shown_plant(p.id);
+
+-- ---------------------------------------------------------------------------- er:ProcessingActivity (one per GA plant that has operated)
 CREATE MATERIALIZED VIEW erml_json.processing_activity AS
-SELECT NULL::text AS gml_id, 'er:ProcessingActivity'::text AS feature_type, NULL::geometry(Point, 4326) AS shape,
-       NULL::jsonb AS properties WHERE false;
+SELECT a.id AS gml_id, 'er:ProcessingActivity'::text AS feature_type, ST_Transform(a.shape, 4326) AS shape,
+  jsonb_strip_nulls(jsonb_build_object(
+    'description', a.description,
+    'identifier', a.identifier,
+    'name', a.name,
+    'occurrence', jsonb_build_array(jsonb_build_object('id', 'mfo.' || a.id)),
+    'sourceReference', erml_json.citations(a.id, NULL, NULL),
+    'producedWaste', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                        'id', w.id,
+                        'description', w.description,
+                        'identifier', w.identifier,
+                        'name', w.name,
+                        'sourceReference', erml_json.citations(w.id, NULL, NULL),
+                        'wasteType', erml_json.term(w.waste_type_uri, w.waste_type_label),
+                        'material', (SELECT jsonb_agg(jsonb_build_object('description', wm.description) ORDER BY wm.id)
+                                     FROM erml.waste_material wm WHERE wm.mining_waste_id = w.id),
+                        'storageType', CASE WHEN w.storage_type_uri IS NULL THEN NULL
+                                       ELSE jsonb_build_array(erml_json.term(w.storage_type_uri, w.storage_type_label)) END,
+                        'miningWasteAmount', CASE WHEN w.waste_amount_value IS NULL THEN NULL ELSE jsonb_build_object(
+                          'miningWasteClassificationMethod', erml_json.term(w.waste_classification_method_uri, w.waste_classification_method_label),
+                          'waste', erml_json.qty(w.waste_amount_value, w.waste_amount_uom),
+                          'measureDetails', (SELECT jsonb_agg(jsonb_build_object('commodityOfInterest',
+                                               erml_json.term(wc.commodity_href, wc.commodity_title)) ORDER BY wc.id)
+                                             FROM erml.waste_commodity_measure wc WHERE wc.mining_waste_id = w.id)) END
+                      )) ORDER BY w.id)
+                    FROM erml.mining_waste w WHERE w.processing_activity_id = a.id AND w.data_origin <> 'synthetic'
+                      AND w.waste_type_uri LIKE 'http://example.org/erml3-test/vocab/%'),
+    'processingType', (SELECT jsonb_agg(erml_json.term(t.uri, t.label) ORDER BY t.id)
+                       FROM erml.processing_type t WHERE t.processing_activity_id = a.id),
+    'associatedPlant', (SELECT erml_json.term(p.identifier, p.plant_name) FROM erml.processing_plant p WHERE p.id = a.plant_id)
+  ))
+  || jsonb_build_object('activityDuration', jsonb_build_object('begin', a.begin_date::text, 'end', a.end_date::text)) AS properties
+FROM erml.processing_activity a
+WHERE a.data_origin <> 'synthetic' AND erml_json.shown_plant(a.plant_id);
+
 -- ---------------------------------------------------------------------------- er:MineralSystem (GA metallogenic events)
 CREATE MATERIALIZED VIEW erml_json.mineral_system AS
 SELECT ms.id AS gml_id, 'er:MineralSystem'::text AS feature_type, NULL::geometry(Point, 4326) AS shape,
@@ -230,6 +311,8 @@ CREATE UNIQUE INDEX ON erml_json.mineral_occurrence (gml_id);
 CREATE UNIQUE INDEX ON erml_json.mine (gml_id);
 CREATE UNIQUE INDEX ON erml_json.mining_activity (gml_id);
 CREATE UNIQUE INDEX ON erml_json.mineral_system (gml_id);
+CREATE UNIQUE INDEX ON erml_json.processing_plant (gml_id);
+CREATE UNIQUE INDEX ON erml_json.processing_activity (gml_id);
 CREATE INDEX ON erml_json.mineral_occurrence USING gist (shape);
 CREATE INDEX ON erml_json.mine USING gist (shape);
 CREATE INDEX ON erml_json.mining_activity USING gist (shape);

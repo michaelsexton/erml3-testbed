@@ -241,5 +241,47 @@
         </AttributeMapping>
       </attributeMappings>
     </FeatureTypeMapping>
+    <FeatureTypeMapping>
+      <sourceDataStore>gpkg</sourceDataStore>
+      <sourceType>q_pa_ore_processed</sourceType>
+      <targetElement>swe:Quantity</targetElement>
+      <mappingName>Q_pa_ore_processed</mappingName>
+      <attributeMappings>
+        <AttributeMapping>
+          <targetAttribute>FEATURE_LINK</targetAttribute>
+          <sourceExpression><OCQL>owner_id</OCQL></sourceExpression>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:uom</targetAttribute>
+          <encodeIfEmpty>true</encodeIfEmpty>
+          <ClientProperty><name>code</name><value>uom</value></ClientProperty>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:value</targetAttribute>
+          <sourceExpression><OCQL>value</OCQL></sourceExpression>
+        </AttributeMapping>
+      </attributeMappings>
+    </FeatureTypeMapping>
+    <FeatureTypeMapping>
+      <sourceDataStore>gpkg</sourceDataStore>
+      <sourceType>q_mw_waste_amount</sourceType>
+      <targetElement>swe:Quantity</targetElement>
+      <mappingName>Q_mw_waste_amount</mappingName>
+      <attributeMappings>
+        <AttributeMapping>
+          <targetAttribute>FEATURE_LINK</targetAttribute>
+          <sourceExpression><OCQL>owner_id</OCQL></sourceExpression>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:uom</targetAttribute>
+          <encodeIfEmpty>true</encodeIfEmpty>
+          <ClientProperty><name>code</name><value>uom</value></ClientProperty>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:value</targetAttribute>
+          <sourceExpression><OCQL>value</OCQL></sourceExpression>
+        </AttributeMapping>
+      </attributeMappings>
+    </FeatureTypeMapping>
   </typeMappings>
 </as:AppSchemaDataAccess>

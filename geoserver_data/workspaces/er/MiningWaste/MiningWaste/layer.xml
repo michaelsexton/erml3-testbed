@@ -1,0 +1,7 @@
+<layer>
+  <name>MiningWaste</name>
+  <id>LayerInfoImpl-er-MiningWaste</id>
+  <type>VECTOR</type>
+  <resource class="featureType"><id>FeatureTypeInfoImpl-er-MiningWaste</id></resource>
+  <enabled>true</enabled>
+</layer>

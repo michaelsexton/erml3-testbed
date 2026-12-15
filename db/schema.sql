@@ -270,6 +270,7 @@ CREATE TABLE mining_feature_occurrence (
     fid                       INTEGER PRIMARY KEY AUTOINCREMENT,  -- GeoPackage feature tables need an integer key
     id                        TEXT NOT NULL UNIQUE,
     specification_id          TEXT NOT NULL,
+    specification_href        TEXT,                       -- er:specification: the feature's gml:identifier (filled after the load)
     specification_type        TEXT NOT NULL CHECK (specification_type IN
                                 ('Mine','MiningActivity','ProcessingPlant','ProcessingActivity','MiningWaste')),
     observation_method_uri    TEXT,
@@ -341,53 +342,138 @@ CREATE INDEX pcm_product_idx ON product_commodity_measure(product_id);
 -- er:ProcessingPlant / er:ProcessingActivity  (synthetic)
 -- ---------------------------------------------------------------------------
 CREATE TABLE processing_plant (
-    id                        TEXT PRIMARY KEY,
+    fid                       INTEGER PRIMARY KEY AUTOINCREMENT,  -- GeoPackage feature table key
+    id                        TEXT NOT NULL UNIQUE,
     identifier                TEXT NOT NULL UNIQUE,
     plant_name                TEXT NOT NULL,              -- er:processingPlantName/er:ProcessingPlantName
     status_uri                TEXT NOT NULL,              -- er:status (see README: RC schema issue)
     status_label              TEXT,
     status_start_date         TEXT,
-    data_origin               TEXT NOT NULL DEFAULT 'synthetic'
+    description               TEXT,                       -- gml:description (GA: plant type, owners, feedstock, products)
+    plant_type                TEXT,                       -- GA plant type (smelter, refinery, ...)
+    owners                    TEXT,
+    ga_source_uri             TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'synthetic',
+    shape                     POINT    -- copy of the plant's MiningFeatureOccurrence point (CRS for App-Schema)
 );
 
 -- er:relatedMine [1..*] / er:relatedPlant
 CREATE TABLE processing_plant_mine (
     plant_id                  TEXT NOT NULL REFERENCES processing_plant(id),
     mine_id                   TEXT NOT NULL REFERENCES mine(id),
+    plant_href                TEXT,                       -- er:relatedPlant of the mine (the plant's gml:identifier)
+    plant_title               TEXT,
     PRIMARY KEY (plant_id, mine_id)
 );
 CREATE INDEX ppm_mine_idx ON processing_plant_mine(mine_id);
 
 CREATE TABLE processing_activity (
-    id                        TEXT PRIMARY KEY,
+    fid                       INTEGER PRIMARY KEY AUTOINCREMENT,  -- GeoPackage feature table key
+    id                        TEXT NOT NULL UNIQUE,
     identifier                TEXT NOT NULL UNIQUE,
     plant_id                  TEXT NOT NULL REFERENCES processing_plant(id),
-    processing_type_uri       TEXT NOT NULL,              -- ProcessingActivityTypeValue
-    processing_type_label     TEXT,
+    plant_href                TEXT,                       -- er:associatedPlant (the plant's gml:identifier)
+    plant_title               TEXT,
+    name                      TEXT,                       -- gml:name
+    description               TEXT,                       -- gml:description
     begin_date                TEXT,
     end_date                  TEXT,
     ore_processed_value       REAL,
     ore_processed_uom         TEXT,
-    data_origin               TEXT NOT NULL DEFAULT 'synthetic'
+    ga_source_uri             TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'synthetic',
+    shape                     POINT    -- its occurrence point, else its plant's (CRS for App-Schema)
 );
 CREATE INDEX pa_plant_idx ON processing_activity(plant_id);
 
+-- er:processingType [0..*] of a ProcessingActivity (CGI mining processing activity)
+CREATE TABLE processing_type (
+    id                        TEXT PRIMARY KEY,
+    processing_activity_id    TEXT NOT NULL REFERENCES processing_activity(id),
+    uri                       TEXT NOT NULL,
+    label                     TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'synthetic'
+);
+CREATE INDEX pt_pa_idx ON processing_type(processing_activity_id);
+
 -- ---------------------------------------------------------------------------
--- er:MiningWaste (er:producedWaste of a MiningActivity)  (synthetic)
+-- er:MiningWaste (feature; er:producedWaste of a MiningActivity or ProcessingActivity when GA
+-- names the mine or plant). GA's ama:MineWaste, and a synthetic set for activities GA has none for.
 -- ---------------------------------------------------------------------------
 CREATE TABLE mining_waste (
-    id                        TEXT PRIMARY KEY,
+    fid                       INTEGER PRIMARY KEY AUTOINCREMENT,  -- GeoPackage feature table key
+    id                        TEXT NOT NULL UNIQUE,
     identifier                TEXT NOT NULL UNIQUE,
-    mining_activity_id        TEXT NOT NULL REFERENCES mining_activity(id),
+    name                      TEXT,                       -- gml:name
+    description               TEXT,                       -- gml:description (GA: structure, status, rehabilitation, ...)
+    mining_activity_id        TEXT REFERENCES mining_activity(id),
+    processing_activity_id    TEXT REFERENCES processing_activity(id),
     waste_type_uri            TEXT NOT NULL,              -- MiningWasteTypeValue (no CGI scheme)
     waste_type_label          TEXT,
     storage_type_uri          TEXT,                       -- WasteStorageTypeValue
     storage_type_label        TEXT,
     environmental_impact_uri  TEXT,                       -- EnvironmentalImpactValue
     environmental_impact_label TEXT,
-    data_origin               TEXT NOT NULL DEFAULT 'synthetic'
+    waste_amount_value        REAL,                       -- er:miningWasteAmount/er:MiningWasteMeasure/er:waste
+    waste_amount_uom          TEXT,
+    waste_classification_method_uri TEXT,                 -- er:miningWasteClassificationMethod
+    waste_classification_method_label TEXT,
+    ga_source_uri             TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'synthetic',
+    shape                     POINT    -- copy of the waste's MiningFeatureOccurrence point (CRS for App-Schema)
 );
 CREATE INDEX mw_ma_idx ON mining_waste(mining_activity_id);
+CREATE INDEX mw_pa_idx ON mining_waste(processing_activity_id);
+
+-- er:material [0..*] of a MiningWaste: gsmlb:RockMaterial with GA's mineralogy as its description
+CREATE TABLE waste_material (
+    id                        TEXT PRIMARY KEY,           -- gml:id of the RockMaterial
+    mining_waste_id           TEXT NOT NULL REFERENCES mining_waste(id),
+    description               TEXT NOT NULL,
+    data_origin               TEXT NOT NULL DEFAULT 'ga-harvest'
+);
+CREATE INDEX wm_mw_idx ON waste_material(mining_waste_id);
+
+-- er:measureDetails [1..*] of a MiningWasteMeasure: the deposit commodity the waste is assayed or
+-- known for (er:CommodityMeasure/er:commodityOfInterest)
+CREATE TABLE waste_commodity_measure (
+    id                        TEXT PRIMARY KEY,
+    mining_waste_id           TEXT NOT NULL REFERENCES mining_waste(id),
+    commodity_id              TEXT NOT NULL REFERENCES commodity(id),
+    commodity_href            TEXT NOT NULL,              -- the commodity's gml:identifier
+    commodity_title           TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'ga-derived'
+);
+CREATE INDEX wcm_mw_idx ON waste_commodity_measure(mining_waste_id);
+
+-- GA mine waste geochemistry samples (ama:MineWasteGeochem); ERML has no geochemistry, so these are
+-- kept for queries and counted in the waste's description, not mapped
+CREATE TABLE mine_waste_sample (
+    id                        TEXT PRIMARY KEY,
+    mining_waste_id           TEXT NOT NULL REFERENCES mining_waste(id),
+    sample_no                 INTEGER NOT NULL,           -- GA SAMPLENO
+    sample_id                 TEXT,
+    subsample_id              TEXT,
+    sample_pid                TEXT,
+    originator                TEXT,
+    project                   TEXT,
+    sample_reference          TEXT,
+    longitude                 REAL,                       -- GDA94
+    latitude                  REAL,
+    location_accuracy_m       REAL,
+    sampling_method           TEXT,
+    sample_type               TEXT,
+    material_class            TEXT,
+    earth_material            TEXT,
+    minerals                  TEXT,
+    description               TEXT,
+    top_depth_m               REAL,
+    base_depth_m              REAL,
+    analysis_date             TEXT,
+    analyses                  TEXT,                       -- JSON: analyte -> {value, uom, method}
+    data_origin               TEXT NOT NULL DEFAULT 'ga-harvest'
+);
+CREATE INDEX mws_mw_idx ON mine_waste_sample(mining_waste_id);
 
 -- ===========================================================================
 -- Geological setting and temporal controls (GA ama:MineralDepositTemporalControls, with the

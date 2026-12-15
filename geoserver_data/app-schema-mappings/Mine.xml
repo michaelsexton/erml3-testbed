@@ -119,6 +119,30 @@
           </sourceExpression>
           <isMultiple>true</isMultiple>
         </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>er:relatedPlant</targetAttribute>
+          <sourceExpression>
+            <OCQL>id</OCQL>
+            <linkElement>ProcessingPlant_ref</linkElement>
+            <linkField>FEATURE_LINK</linkField>
+          </sourceExpression>
+          <isMultiple>true</isMultiple>
+          <ClientProperty><name>xlink:href</name><value>plant_href</value></ClientProperty>
+          <ClientProperty><name>xlink:title</name><value>plant_title</value></ClientProperty>
+        </AttributeMapping>
+      </attributeMappings>
+    </FeatureTypeMapping>
+    <!-- er:relatedPlant by reference -->
+    <FeatureTypeMapping>
+      <sourceDataStore>gpkg</sourceDataStore>
+      <sourceType>processing_plant_mine</sourceType>
+      <targetElement>er:ProcessingPlant</targetElement>
+      <mappingName>ProcessingPlant_ref</mappingName>
+      <attributeMappings>
+        <AttributeMapping>
+          <targetAttribute>FEATURE_LINK</targetAttribute>
+          <sourceExpression><OCQL>mine_id</OCQL></sourceExpression>
+        </AttributeMapping>
       </attributeMappings>
     </FeatureTypeMapping>
     <FeatureTypeMapping>

@@ -206,7 +206,7 @@ tools/run_geoserver.sh                   # GeoServer on :8088, reads Postgres (p
 
 A separate server side publishes GA's full EarthResource WFS content as ERML 3.0 WFS / WMS / WPS:
 `tools/harvest_ga_wfs.py` (with `pg_load.py`, `common.py`, `cgi_vocab.py`, `synthesize.py`,
-`erml_lite.py`, `geologic_setting.py`, `ics_chart.py`) harvests into PostgreSQL / PostGIS (schemas `erml`, `erl`; tables in `db/schema.sql`);
+`erml_lite.py`, `geologic_setting.py`, `ga_plants_waste.py`, `ics_chart.py`) harvests into PostgreSQL / PostGIS (schemas `erml`, `erl`; tables in `db/schema.sql`);
 `geoserver_data/` maps them with App-Schema; `geoserver/` builds the WAR with the
 `erml:ResourceTotals` WPS process. Keep it: the static site does not depend on it, and it must not
 depend on the static site. No passwords in the repository: GeoServer and the tools read `~/.pgpass`.

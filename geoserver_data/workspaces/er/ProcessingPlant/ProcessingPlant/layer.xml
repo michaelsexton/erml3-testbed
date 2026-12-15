@@ -1,0 +1,7 @@
+<layer>
+  <name>ProcessingPlant</name>
+  <id>LayerInfoImpl-er-ProcessingPlant</id>
+  <type>VECTOR</type>
+  <resource class="featureType"><id>FeatureTypeInfoImpl-er-ProcessingPlant</id></resource>
+  <enabled>true</enabled>
+</layer>

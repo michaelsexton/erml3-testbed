@@ -33,7 +33,7 @@
   <includedTypes>
     <Include>MiningFeatureOccurrence.xml</Include>
     <Include>Product.xml</Include>
-    <Include>MiningWaste.xml</Include>
+    <Include>MiningWaste-chained.xml</Include>
     <Include>Quantities.xml</Include>
   </includedTypes>
   <typeMappings>
@@ -99,7 +99,7 @@
           <targetAttribute>er:producedWaste</targetAttribute>
           <sourceExpression>
             <OCQL>id</OCQL>
-            <linkElement>er:MiningWaste</linkElement>
+            <linkElement>MiningWaste_chained</linkElement>
             <linkField>FEATURE_LINK</linkField>
           </sourceExpression>
           <isMultiple>true</isMultiple>

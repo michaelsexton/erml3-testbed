@@ -18,6 +18,9 @@ Sources (every feature of each type, fetched in pages and cached in data/raw/ful
   ama:MineralDepositTemporalControls   geological setting and temporal controls of the deposits:
                          mineralising events and their ages, host and igneous units, provinces,
                          alteration, metamorphism (tools/geologic_setting.py)
+  ama:ProcessingPlants, ama:MineWaste, ama:MineWasteGeochem   GA's processing plants, mine waste
+                         sites and their geochemistry (tools/ga_plants_waste.py); they replace the
+                         synthetic plants and waste of the mines and activities they cover
   stratunit:StratigraphicUnit   (services.ga.gov.au/gis/stratunits) the units those deposits name,
                          for their ages and lithologies
   ICS chart              pinned SKOS Turtle of the International Chronostratigraphic Chart, to name
@@ -52,6 +55,7 @@ from lxml import etree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cgi_vocab  # noqa: E402
 import erml_lite  # noqa: E402
+import ga_plants_waste  # noqa: E402
 import geologic_setting  # noqa: E402
 import ics_chart  # noqa: E402
 import synthesize  # noqa: E402
@@ -374,6 +378,18 @@ def harvest(f: Fetcher, limit: int | None):
             break
     print(f"  ama:ReservesAndResources rows: {len(reserves)}")
     return mos, mines, acts, reserves
+
+
+def harvest_plants_waste(f: Fetcher) -> tuple[list[dict], list[dict], list[dict]]:
+    """GA's processing plants, mine waste sites and mine waste geochemistry."""
+    out = []
+    for type_name, sort in (("ama:ProcessingPlants", "ENO"), ("ama:MineWaste", "ENO"),
+                            ("ama:MineWasteGeochem", "SAMPLENO")):
+        records = [x["properties"] for x in f.get_json(
+            f"full/{type_name.split(':')[1].lower()}", {"typeNames": type_name, "count": 10000, "sortBy": sort})["features"]]
+        print(f"  {type_name}: {len(records)}")
+        out.append(records)
+    return tuple(out)
 
 
 def harvest_setting(f: Fetcher) -> tuple[list[dict], dict[int, dict]]:
@@ -811,7 +827,7 @@ class Builder:
 # ---------------------------------------------------------------------------
 SPATIAL = {"mapped_feature": "shape", "mining_feature_occurrence": "shape",
            "mineral_occurrence": "shape", "mine": "shape", "mining_activity": "shape", "related_mine": "shape",
-           "mo_child": "shape"}
+           "mo_child": "shape", "processing_plant": "shape", "processing_activity": "shape", "mining_waste": "shape"}
 
 
 def root_locations(db: sqlite3.Connection):
@@ -826,6 +842,12 @@ def root_locations(db: sqlite3.Connection):
     db.execute("UPDATE mining_activity SET shape = COALESCE("
                "(SELECT shape FROM mining_feature_occurrence o WHERE o.specification_id = mining_activity.id), "
                "(SELECT shape FROM mine WHERE mine.id = mining_activity.mine_id))")
+    for table in ("processing_plant", "mining_waste"):
+        db.execute(f"UPDATE {table} SET shape = (SELECT shape FROM mining_feature_occurrence o "
+                   f"WHERE o.specification_id = {table}.id)")
+    db.execute("UPDATE processing_activity SET shape = COALESCE("
+               "(SELECT shape FROM mining_feature_occurrence o WHERE o.specification_id = processing_activity.id), "
+               "(SELECT shape FROM processing_plant p WHERE p.id = processing_activity.plant_id))")
 
 
 def quantity_tables(db: sqlite3.Connection):
@@ -942,6 +964,7 @@ def main():
     fetcher = Fetcher(args.refresh)
     mos, mines, acts, reserves = harvest(fetcher, args.limit)
     setting, units = harvest_setting(fetcher)
+    plants, wastes, waste_samples = harvest_plants_waste(fetcher)
     chart = ics_chart.load(refresh=args.refresh)
     vocab = Vocab(cgi_vocab.load())
 
@@ -958,15 +981,18 @@ def main():
             b.mining_activity(a)
         b.collect_ama_estimates(reserves)
         b.write_estimates()
+        b.stats.update(ga_plants_waste.build(db, vocab, plants, wastes, waste_samples))
         if not args.no_synthetic:
             synthesize.run(db, vocab, seed=args.seed)
         # after the synthetic pass: GA's host rocks and alteration replace the invented composition
         b.stats.update(geologic_setting.build(db, vocab, chart, setting, units))
+        ga_plants_waste.finish(db)
         meta = {
             "source_wfs": WFS,
             "source_types": "er:Commodity (primed), er:MineralOccurrence, er:Mine, er:MiningActivity "
                             "(all features), ama:ReservesAndResources (reserves and resource gaps), "
                             "ama:MineralDepositTemporalControls (setting and temporal controls), "
+                            "ama:ProcessingPlants, ama:MineWaste, ama:MineWasteGeochem, "
                             "stratunit:StratigraphicUnit (units the deposits name)",
             "stratunits_wfs": STRAT_WFS,
             "ics_chart": ics_chart.ICS_URL,

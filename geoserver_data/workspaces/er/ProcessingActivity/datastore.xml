@@ -1,0 +1,11 @@
+<dataStore>
+  <id>DataStoreInfoImpl-er-ProcessingActivity</id>
+  <name>ProcessingActivity</name>
+  <enabled>true</enabled>
+  <workspace><id>WorkspaceInfoImpl-er</id></workspace>
+  <connectionParameters>
+    <entry key="dbtype">app-schema</entry>
+    <entry key="url">file:app-schema-mappings/ProcessingActivity.xml</entry>
+    <entry key="namespace">http://xmlns.earthresourceml.org/EarthResource/3.0</entry>
+  </connectionParameters>
+</dataStore>

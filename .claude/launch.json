@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "geoserver",
+      "runtimeExecutable": "./tools/run_geoserver.sh",
+      "runtimeArgs": [],
+      "port": 8088,
+      "url": "http://localhost:8088"
+    },
+    {
+      "name": "erml-ui",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd ui && exec \"/Users/michael/Library/Application Support/Codex/artifact-sessions/runtime-generations/generation-MCjJw2/runtime/bin/node\" node_modules/@angular/cli/bin/ng.js serve"
+      ],
+      "port": 4200
+    }
+  ]
+}
