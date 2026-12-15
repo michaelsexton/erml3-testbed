@@ -50,18 +50,43 @@
           <idExpression><OCQL>material_id</OCQL></idExpression>
         </AttributeMapping>
         <AttributeMapping>
+          <targetAttribute>er:material/gsmlb:RockMaterial/gml:description</targetAttribute>
+          <sourceExpression><OCQL>material_description</OCQL></sourceExpression>
+        </AttributeMapping>
+        <AttributeMapping>
           <targetAttribute>er:material/gsmlb:RockMaterial/gsmlb:lithology</targetAttribute>
           <ClientProperty><name>xlink:href</name><value>lithology_uri</value></ClientProperty>
           <ClientProperty><name>xlink:title</name><value>lithology_label</value></ClientProperty>
         </AttributeMapping>
         <AttributeMapping>
-          <targetAttribute>er:proportion/swe:QuantityRange/swe:uom</targetAttribute>
-          <encodeIfEmpty>true</encodeIfEmpty>
-          <ClientProperty><name>code</name><value>'%'</value></ClientProperty>
+          <targetAttribute>er:proportion</targetAttribute>
+          <sourceExpression>
+            <OCQL>id</OCQL>
+            <linkElement>Range_erm_proportion</linkElement>
+            <linkField>FEATURE_LINK</linkField>
+          </sourceExpression>
+        </AttributeMapping>
+      </attributeMappings>
+    </FeatureTypeMapping>
+    <!-- er:proportion, only for materials that have one (GA host rocks and alteration have none) -->
+    <FeatureTypeMapping>
+      <sourceDataStore>gpkg</sourceDataStore>
+      <sourceType>r_erm_proportion</sourceType>
+      <targetElement>swe:QuantityRange</targetElement>
+      <mappingName>Range_erm_proportion</mappingName>
+      <attributeMappings>
+        <AttributeMapping>
+          <targetAttribute>FEATURE_LINK</targetAttribute>
+          <sourceExpression><OCQL>owner_id</OCQL></sourceExpression>
         </AttributeMapping>
         <AttributeMapping>
-          <targetAttribute>er:proportion/swe:QuantityRange/swe:value</targetAttribute>
-          <sourceExpression><OCQL>strConcat(proportion_min, strConcat(' ', proportion_max))</OCQL></sourceExpression>
+          <targetAttribute>swe:uom</targetAttribute>
+          <encodeIfEmpty>true</encodeIfEmpty>
+          <ClientProperty><name>code</name><value>uom</value></ClientProperty>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:value</targetAttribute>
+          <sourceExpression><OCQL>value</OCQL></sourceExpression>
         </AttributeMapping>
       </attributeMappings>
     </FeatureTypeMapping>

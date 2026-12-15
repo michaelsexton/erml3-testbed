@@ -15,6 +15,13 @@ Sources (every feature of each type, fetched in pages and cached in data/raw/ful
   er:MiningActivity      all activities; links to mines / occurrences GA does not publish keep GA PIDs
   ama:ReservesAndResources   reserves and resource gaps, attached to the zone
                          (ZONE_ENO) when it is harvested, else to the deposit (ENO)
+  ama:MineralDepositTemporalControls   geological setting and temporal controls of the deposits:
+                         mineralising events and their ages, host and igneous units, provinces,
+                         alteration, metamorphism (tools/geologic_setting.py)
+  stratunit:StratigraphicUnit   (services.ga.gov.au/gis/stratunits) the units those deposits name,
+                         for their ages and lithologies
+  ICS chart              pinned SKOS Turtle of the International Chronostratigraphic Chart, to name
+                         numeric ages (tools/ics_chart.py)
 
 Usage
     .venv/bin/python tools/harvest_ga_wfs.py                  # cached responses if present
@@ -45,6 +52,8 @@ from lxml import etree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cgi_vocab  # noqa: E402
 import erml_lite  # noqa: E402
+import geologic_setting  # noqa: E402
+import ics_chart  # noqa: E402
 import synthesize  # noqa: E402
 from common import (CGI, GA_ID_BASE, ID_BASE, OGC_NIL, QUANTITY_PROPS, SRS_ID, gpkg_point,  # noqa: E402
                     insert, point_xy, slug)
@@ -55,6 +64,7 @@ SCHEMA = ROOT / "db" / "schema.sql"
 DEFAULT_OUT = ROOT / "data" / "erml3.gpkg"
 
 WFS = "https://services.ga.gov.au/gis/earthresource/wfs"
+STRAT_WFS = "https://services.ga.gov.au/gis/stratunits/wfs"
 GA_PID = "http://pid.geoscience.gov.au/id/feature/ga/er"
 ERML_XSD_COMMIT = "029e97f9e679dd30094c11cb4bd9f71ed957342a"  # develop: ProcessingPlant status fix
 
@@ -128,11 +138,11 @@ class Fetcher:
         self.session.headers["User-Agent"] = "erml3-test-harvester/0.3"
         RAW.mkdir(parents=True, exist_ok=True)
 
-    def _get(self, params: dict, json_out: bool) -> requests.Response:
+    def _get(self, params: dict, json_out: bool, url: str = WFS) -> requests.Response:
         base = {"service": "WFS", "version": "2.0.0", "request": "GetFeature"}
         if json_out:
             base["outputFormat"] = "application/json"
-        return self.session.get(WFS, params={**base, **params}, timeout=300)
+        return self.session.get(url, params={**base, **params}, timeout=300)
 
     def prime_commodity(self):
         """Load GA's er:Commodity type so er:MineralOccurrence's chained commodities resolve."""
@@ -142,14 +152,14 @@ class Fetcher:
                 raise RuntimeError(f"er:Commodity request failed: {r.text[:300]}")
             self.primed = True
 
-    def get_json(self, cache_name: str, params: dict) -> dict:
+    def get_json(self, cache_name: str, params: dict, url: str = WFS) -> dict:
         path = RAW / f"{cache_name}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists() and not self.refresh:
             return json.loads(path.read_text())
         r = None
         for attempt in range(4):
-            r = self._get(params, json_out=True)
+            r = self._get(params, json_out=True, url=url)
             if r.ok and r.text.lstrip().startswith("{"):
                 path.write_text(r.text)
                 return r.json()
@@ -364,6 +374,24 @@ def harvest(f: Fetcher, limit: int | None):
             break
     print(f"  ama:ReservesAndResources rows: {len(reserves)}")
     return mos, mines, acts, reserves
+
+
+def harvest_setting(f: Fetcher) -> tuple[list[dict], dict[int, dict]]:
+    """GA's temporal controls of the deposits, and the stratigraphic units they name."""
+    records = [x["properties"] for x in f.get_json(
+        "full/temporal_controls", {"typeNames": "ama:MineralDepositTemporalControls", "count": 5000,
+                                   "sortBy": "DEPOSIT_ENO"})["features"]]
+    print(f"  ama:MineralDepositTemporalControls: {len(records)}")
+    stratnos = sorted({int(float(r[k])) for r in records for k in r if k.endswith("_ROCK_STRATNO") and r[k]})
+    units: dict[int, dict] = {}
+    for i, batch in enumerate(chunks(stratnos, 100)):
+        page = f.get_json(f"full/stratunits_{i:03d}", {
+            "typeNames": "stratunit:StratigraphicUnit", "count": 1000,
+            "CQL_FILTER": f"STRATNO IN ({','.join(map(str, batch))})"}, url=STRAT_WFS)
+        for x in page["features"]:
+            units[int(float(x["properties"]["STRATNO"]))] = x["properties"]
+    print(f"  stratunit:StratigraphicUnit: {len(units)} of {len(stratnos)} referenced units")
+    return records, units
 
 
 # ---------------------------------------------------------------------------
@@ -811,6 +839,13 @@ def quantity_tables(db: sqlite3.Connection):
         if unitless:  # a value without a unit is not published (swe:uom is mandatory) and not guessed
             print(f"  {table}.{col}: {unitless} values without a unit not published")
         db.execute(f"CREATE INDEX q_{name}_owner_idx ON q_{name}(owner_id)")
+    # er:proportion (swe:QuantityRange) of an EarthResourceMaterial, only where there is one
+    db.execute("CREATE TABLE r_erm_proportion (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, "
+               "value TEXT NOT NULL, uom TEXT NOT NULL)")
+    db.execute("INSERT INTO r_erm_proportion SELECT id || '.proportion', id, "
+               "proportion_min || ' ' || proportion_max, '%' FROM earth_resource_material "
+               "WHERE proportion_min IS NOT NULL AND proportion_max IS NOT NULL")
+    db.execute("CREATE INDEX r_erm_proportion_owner_idx ON r_erm_proportion(owner_id)")
 
 
 def child_links(db: sqlite3.Connection):
@@ -904,7 +939,10 @@ def main():
         import pg_load  # needs psycopg; only imported when loading into Postgres
 
     print("Harvesting from GA WFS ...")
-    mos, mines, acts, reserves = harvest(Fetcher(args.refresh), args.limit)
+    fetcher = Fetcher(args.refresh)
+    mos, mines, acts, reserves = harvest(fetcher, args.limit)
+    setting, units = harvest_setting(fetcher)
+    chart = ics_chart.load(refresh=args.refresh)
     vocab = Vocab(cgi_vocab.load())
 
     print(f"Writing {args.out} ...")
@@ -922,10 +960,16 @@ def main():
         b.write_estimates()
         if not args.no_synthetic:
             synthesize.run(db, vocab, seed=args.seed)
+        # after the synthetic pass: GA's host rocks and alteration replace the invented composition
+        b.stats.update(geologic_setting.build(db, vocab, chart, setting, units))
         meta = {
             "source_wfs": WFS,
             "source_types": "er:Commodity (primed), er:MineralOccurrence, er:Mine, er:MiningActivity "
-                            "(all features), ama:ReservesAndResources (reserves and resource gaps)",
+                            "(all features), ama:ReservesAndResources (reserves and resource gaps), "
+                            "ama:MineralDepositTemporalControls (setting and temporal controls), "
+                            "stratunit:StratigraphicUnit (units the deposits name)",
+            "stratunits_wfs": STRAT_WFS,
+            "ics_chart": ics_chart.ICS_URL,
             "harvested_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
             "id_base": ID_BASE,
             "srs": f"EPSG:{SRS_ID}",

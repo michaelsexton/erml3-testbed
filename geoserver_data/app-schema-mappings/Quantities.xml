@@ -199,5 +199,47 @@
         </AttributeMapping>
       </attributeMappings>
     </FeatureTypeMapping>
+    <FeatureTypeMapping>
+      <sourceDataStore>gpkg</sourceDataStore>
+      <sourceType>q_ge_older_bound</sourceType>
+      <targetElement>swe:Quantity</targetElement>
+      <mappingName>Q_ge_older_bound</mappingName>
+      <attributeMappings>
+        <AttributeMapping>
+          <targetAttribute>FEATURE_LINK</targetAttribute>
+          <sourceExpression><OCQL>owner_id</OCQL></sourceExpression>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:uom</targetAttribute>
+          <encodeIfEmpty>true</encodeIfEmpty>
+          <ClientProperty><name>code</name><value>uom</value></ClientProperty>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:value</targetAttribute>
+          <sourceExpression><OCQL>value</OCQL></sourceExpression>
+        </AttributeMapping>
+      </attributeMappings>
+    </FeatureTypeMapping>
+    <FeatureTypeMapping>
+      <sourceDataStore>gpkg</sourceDataStore>
+      <sourceType>q_ge_younger_bound</sourceType>
+      <targetElement>swe:Quantity</targetElement>
+      <mappingName>Q_ge_younger_bound</mappingName>
+      <attributeMappings>
+        <AttributeMapping>
+          <targetAttribute>FEATURE_LINK</targetAttribute>
+          <sourceExpression><OCQL>owner_id</OCQL></sourceExpression>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:uom</targetAttribute>
+          <encodeIfEmpty>true</encodeIfEmpty>
+          <ClientProperty><name>code</name><value>uom</value></ClientProperty>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>swe:value</targetAttribute>
+          <sourceExpression><OCQL>value</OCQL></sourceExpression>
+        </AttributeMapping>
+      </attributeMappings>
+    </FeatureTypeMapping>
   </typeMappings>
 </as:AppSchemaDataAccess>

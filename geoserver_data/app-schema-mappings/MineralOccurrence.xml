@@ -5,6 +5,7 @@
   <namespaces>
     <Namespace><prefix>er</prefix><uri>http://xmlns.earthresourceml.org/EarthResource/3.0</uri></Namespace>
     <Namespace><prefix>gsmlb</prefix><uri>http://www.opengis.net/gsml/4.1/GeoSciML-Basic</uri></Namespace>
+    <Namespace><prefix>gsmle</prefix><uri>http://www.opengis.net/gsml/4.1/GeoSciML-Extension</uri></Namespace>
     <Namespace><prefix>gml</prefix><uri>http://www.opengis.net/gml/3.2</uri></Namespace>
     <Namespace><prefix>swe</prefix><uri>http://www.opengis.net/swe/2.0</uri></Namespace>
     <Namespace><prefix>cit</prefix><uri>http://standards.iso.org/iso/19115/-3/cit/1.0</uri></Namespace>
@@ -29,6 +30,7 @@
   </sourceDataStores>
   <targetTypes>
     <FeatureType><schemaUri>${erml.schema.base}/earthresourceml.xsd</schemaUri></FeatureType>
+    <FeatureType><schemaUri>http://schemas.opengis.net/gsml/4.1/geoSciMLExtension.xsd</schemaUri></FeatureType>
   </targetTypes>
   <includedTypes>
     <Include>MappedFeature-chained.xml</Include>
@@ -38,6 +40,7 @@
     <Include>OreMeasure.xml</Include>
     <Include>MiningActivity-chained.xml</Include>
     <Include>Descriptors.xml</Include>
+    <Include>GeologicSetting.xml</Include>
   </includedTypes>
   <typeMappings>
     <FeatureTypeMapping>
@@ -49,6 +52,10 @@
         <AttributeMapping>
           <targetAttribute>er:MineralOccurrence</targetAttribute>
           <idExpression><OCQL>id</OCQL></idExpression>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>gml:description</targetAttribute>
+          <sourceExpression><OCQL>description</OCQL></sourceExpression>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>gml:identifier</targetAttribute>
@@ -72,6 +79,24 @@
           <sourceExpression>
             <OCQL>id</OCQL>
             <linkElement>MappedFeature_chained</linkElement>
+            <linkField>FEATURE_LINK</linkField>
+          </sourceExpression>
+          <isMultiple>true</isMultiple>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>gsmlb:relatedFeature</targetAttribute>
+          <sourceExpression>
+            <OCQL>id</OCQL>
+            <linkElement>gsmle:GeologicFeatureRelation</linkElement>
+            <linkField>FEATURE_LINK</linkField>
+          </sourceExpression>
+          <isMultiple>true</isMultiple>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>gsmlb:geologicHistory</targetAttribute>
+          <sourceExpression>
+            <OCQL>id</OCQL>
+            <linkElement>gsmlb:GeologicEvent</linkElement>
             <linkField>FEATURE_LINK</linkField>
           </sourceExpression>
           <isMultiple>true</isMultiple>
@@ -186,6 +211,11 @@
           </sourceExpression>
           <isMultiple>true</isMultiple>
           <ClientProperty><name>xlink:href</name><value>identifier</value></ClientProperty>
+        </AttributeMapping>
+        <AttributeMapping>
+          <targetAttribute>er:geneticDescription</targetAttribute>
+          <ClientProperty><name>xlink:href</name><value>genetic_description_href</value></ClientProperty>
+          <ClientProperty><name>xlink:title</name><value>genetic_description_title</value></ClientProperty>
         </AttributeMapping>
         <AttributeMapping>
           <targetAttribute>er:classification/er:MineralDepositModel/er:mineralDepositType</targetAttribute>

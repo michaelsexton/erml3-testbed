@@ -26,6 +26,8 @@ NON_CGI_OK = (
     "http://www.opengis.net/def/nil/",            # OGC nil reasons
     "https://pid.geoscience.gov.au/def/voc/ga/",  # GA location-method vocabulary (as served by GA)
     "http://example.org/erml3-test/def/",         # local placeholders for code lists with no CGI scheme
+    "http://example.org/erml3-test/vocab/",       # test bed schemes the web app shares (relationships, roles)
+    "http://resource.geosciml.org/classifier/ics/ischart/",  # ICS chart units (checked by tools/ics_chart.py)
 )
 
 

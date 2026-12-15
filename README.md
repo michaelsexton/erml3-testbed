@@ -108,7 +108,7 @@ ERML 3.0 web services:
 
 | Path | What |
 |------|------|
-| `tools/harvest_ga_wfs.py`, `tools/pg_load.py` (+ `common.py`, `cgi_vocab.py`, `synthesize.py`, `erml_lite.py`) | Harvest GA's WFS, map it to the tables of `db/schema.sql`, load them into PostgreSQL |
+| `tools/harvest_ga_wfs.py`, `tools/pg_load.py` (+ `common.py`, `cgi_vocab.py`, `synthesize.py`, `erml_lite.py`, `geologic_setting.py`, `ics_chart.py`) | Harvest GA's WFS (features, reserves, geological setting and temporal controls) and the stratigraphic units it names, map them to the tables of `db/schema.sql`, load them into PostgreSQL |
 | `db/` | Table definitions and [how to harvest and connect](db/README.md) |
 | `geoserver_data/` | GeoServer data directory: App-Schema mappings on PostGIS, ERML-Lite layers, styles |
 | `geoserver/` | Maven WAR build with the `erml:ResourceTotals` WPS process |

@@ -32,6 +32,8 @@ QUANTITY_PROPS = [
     ("product", "production_value", "production_uom", "product_production"),
     ("product", "recovery_value", "recovery_uom", "product_recovery"),
     ("mining_activity", "ore_processed_value", "ore_processed_uom", "ma_ore_processed"),
+    ("geologic_event", "older_bound_ma", "'Ma'", "ge_older_bound"),
+    ("geologic_event", "younger_bound_ma", "'Ma'", "ge_younger_bound"),
 ]
 
 

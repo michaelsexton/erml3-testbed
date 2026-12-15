@@ -7,8 +7,8 @@
 --
 -- Only values from Geoscience Australia are used: rows and columns the harvest filled with
 -- synthetic values (data_origin = 'synthetic', synthetic_fields) are left out, because the app
--- never mixes GA and synthetic values in one feature. ProcessingPlant, ProcessingActivity and
--- MineralSystem have no GA source in the WFS harvest, so their views are empty.
+-- never mixes GA and synthetic values in one feature. ProcessingPlant and ProcessingActivity
+-- have no GA source in the WFS harvest, so their views are empty.
 --
 -- Run by tools/pg_load.py after each load, with search_path set to the harvest schema. Functions
 -- name it (erml.), because materialized views run them with a safe search_path; pg_load.py
@@ -48,7 +48,27 @@ SELECT mo.id AS gml_id, 'er:MineralOccurrence' AS feature_type, ST_Transform(mo.
                        ELSE jsonb_build_array(erml_json.term(mf.observation_method_uri, mf.observation_method_label)) END,
                      'positionalAccuracy', erml_json.qty(mf.positional_accuracy_m, 'm'))))
                    FROM mapped_feature mf WHERE mf.mineral_occurrence_id = mo.id),
+    'description', mo.description,
     'purpose', 'instance',
+    'relatedFeature', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                         'relatedFeature', erml_json.term(r.related_feature_href, r.related_feature_title),
+                         'relationship', erml_json.term(r.relationship_uri, r.relationship_label),
+                         'targetRole', erml_json.term(r.target_role_uri, r.target_role_label))) ORDER BY r.relation_order)
+                       FROM erml.geologic_feature_relation r WHERE r.mineral_occurrence_id = mo.id),
+    'geologicHistory', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                          'id', e.id,
+                          'description', e.description,
+                          'name', e.name,
+                          'eventProcess', (SELECT jsonb_agg(erml_json.term(p.uri, p.label) ORDER BY p.id)
+                                           FROM erml.event_process p WHERE p.geologic_event_id = e.id),
+                          'numericAge', CASE WHEN e.older_bound_ma IS NULL AND e.younger_bound_ma IS NULL THEN NULL
+                                        ELSE jsonb_strip_nulls(jsonb_build_object(
+                                          'olderBoundDate', erml_json.qty(e.older_bound_ma, 'Ma'),
+                                          'youngerBoundDate', erml_json.qty(e.younger_bound_ma, 'Ma'))) END,
+                          'olderNamedAge', erml_json.term(e.older_named_age_uri, e.older_named_age_label),
+                          'youngerNamedAge', erml_json.term(e.younger_named_age_uri, e.younger_named_age_label)))
+                          ORDER BY e.event_order)
+                        FROM erml.geologic_event e WHERE e.mineral_occurrence_id = mo.id),
     'expression', (SELECT jsonb_agg(erml_json.term(e.uri, e.label)) FROM er_expression e
                    WHERE e.mineral_occurrence_id = mo.id AND e.uri IS NOT NULL AND e.data_origin <> 'synthetic'),
     'form', (SELECT jsonb_agg(erml_json.term(e.uri, e.label)) FROM er_form e
@@ -67,6 +87,7 @@ SELECT mo.id AS gml_id, 'er:MineralOccurrence' AS feature_type, ST_Transform(mo.
                                'commodityRank', c.commodity_rank)) ORDER BY c.commodity_rank NULLS LAST, c.id)
                              FROM commodity c WHERE c.mineral_occurrence_id = mo.id AND c.data_origin <> 'synthetic'),
     'type', erml_json.term(mo.type_uri, mo.type_label),
+    'geneticDescription', erml_json.term(mo.genetic_description_href, mo.genetic_description_title),
     'oreEstimate', (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                       'id', o.id,
                       'classificationMethod', erml_json.term(o.classification_method_uri, o.classification_method_label),
@@ -98,8 +119,15 @@ SELECT mo.id AS gml_id, 'er:MineralOccurrence' AS feature_type, ST_Transform(mo.
                       ELSE jsonb_build_object('mineralDepositType',
                              jsonb_build_array(erml_json.term(mo.deposit_model_uri, mo.deposit_model_label))) END
   ))
-  -- er:composition [1..*] is nillable and GA's services give none: nil (the strip above would drop a null)
-  || jsonb_build_object('composition', 'null'::jsonb) AS properties
+  -- er:composition [1..*] is nillable: GA's host rocks and alteration where GA describes them, else
+  -- nil (the strip above would drop a null; the harvest's synthetic composition is left out)
+  || jsonb_build_object('composition', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                          'earthResourceMaterialRole', erml_json.term(m.role_uri, m.role_label),
+                          'material', jsonb_strip_nulls(jsonb_build_object(
+                            'description', m.material_description,
+                            'lithology', erml_json.term(m.lithology_uri, m.lithology_label)))) ORDER BY m.id)
+                        FROM erml.earth_resource_material m
+                        WHERE m.mineral_occurrence_id = mo.id AND m.data_origin <> 'synthetic'), 'null'::jsonb)) AS properties
 FROM mineral_occurrence mo
 WHERE mo.data_origin <> 'synthetic';
 
@@ -184,13 +212,24 @@ SELECT NULL::text AS gml_id, 'er:ProcessingPlant'::text AS feature_type, NULL::g
 CREATE MATERIALIZED VIEW erml_json.processing_activity AS
 SELECT NULL::text AS gml_id, 'er:ProcessingActivity'::text AS feature_type, NULL::geometry(Point, 4326) AS shape,
        NULL::jsonb AS properties WHERE false;
+-- ---------------------------------------------------------------------------- er:MineralSystem (GA metallogenic events)
 CREATE MATERIALIZED VIEW erml_json.mineral_system AS
-SELECT NULL::text AS gml_id, 'er:MineralSystem'::text AS feature_type, NULL::geometry(Point, 4326) AS shape,
-       NULL::jsonb AS properties WHERE false;
+SELECT ms.id AS gml_id, 'er:MineralSystem'::text AS feature_type, NULL::geometry(Point, 4326) AS shape,
+  jsonb_strip_nulls(jsonb_build_object(
+    'description', ms.description,
+    'identifier', ms.identifier,
+    'name', ms.name,
+    'associationType', erml_json.term(ms.association_type_uri, ms.association_type_label),
+    'resultantResource', (SELECT jsonb_agg(erml_json.term(r.resource_href, r.resource_title) ORDER BY r.resource_title)
+                          FROM erml.mineral_system_resource r WHERE r.mineral_system_id = ms.id)
+  )) AS properties
+FROM erml.mineral_system ms
+WHERE ms.data_origin <> 'synthetic';
 
 CREATE UNIQUE INDEX ON erml_json.mineral_occurrence (gml_id);
 CREATE UNIQUE INDEX ON erml_json.mine (gml_id);
 CREATE UNIQUE INDEX ON erml_json.mining_activity (gml_id);
+CREATE UNIQUE INDEX ON erml_json.mineral_system (gml_id);
 CREATE INDEX ON erml_json.mineral_occurrence USING gist (shape);
 CREATE INDEX ON erml_json.mine USING gist (shape);
 CREATE INDEX ON erml_json.mining_activity USING gist (shape);

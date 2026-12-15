@@ -37,6 +37,9 @@ CREATE TABLE mineral_occurrence (
     type_label               TEXT,
     deposit_model_uri        TEXT,                       -- er:classification/er:MineralDepositModel/er:mineralDepositType
     deposit_model_label      TEXT,
+    description              TEXT,                       -- gml:description: GA's mining district, Fe-S-O and sulfate minerals, comments (ama:MineralDepositTemporalControls)
+    genetic_description_href TEXT,                       -- er:geneticDescription: the er:MineralSystem of GA's principal metallogenic event
+    genetic_description_title TEXT,
     begin_lifespan_version   TEXT,
     end_lifespan_version     TEXT,
     ga_source_uri            TEXT,
@@ -104,6 +107,8 @@ CREATE TABLE earth_resource_material (
     lithology_label           TEXT,
     proportion_min            REAL,                       -- er:proportion swe:QuantityRange (%)
     proportion_max            REAL,
+    material_description      TEXT,                       -- gml:description of the RockMaterial (GA host rock or alteration)
+    stratno                   INTEGER,                    -- ASUD unit of a GA host rock
     data_origin               TEXT NOT NULL DEFAULT 'synthetic'
 );
 CREATE INDEX erm_mo_idx ON earth_resource_material(mineral_occurrence_id);
@@ -383,6 +388,122 @@ CREATE TABLE mining_waste (
     data_origin               TEXT NOT NULL DEFAULT 'synthetic'
 );
 CREATE INDEX mw_ma_idx ON mining_waste(mining_activity_id);
+
+-- ===========================================================================
+-- Geological setting and temporal controls (GA ama:MineralDepositTemporalControls, with the
+-- Australian Stratigraphic Units Database and the International Chronostratigraphic Chart)
+-- ===========================================================================
+
+-- er:MineralSystem (feature): a GA metallogenic event; its deposits link to it by er:geneticDescription
+CREATE TABLE mineral_system (
+    id                        TEXT PRIMARY KEY,
+    identifier                TEXT NOT NULL UNIQUE,
+    name                      TEXT NOT NULL,              -- GA event name
+    description               TEXT,                       -- gml:description: deposits and their age range
+    association_type_uri      TEXT NOT NULL,              -- er:associationType (no CGI scheme: test bed term)
+    association_type_label    TEXT,
+    ga_event_no               INTEGER NOT NULL UNIQUE,    -- GA EVENTNO
+    oldest_age_ma             REAL,                       -- oldest and youngest event age of its deposits
+    youngest_age_ma           REAL,
+    data_origin               TEXT NOT NULL DEFAULT 'ga-harvest'
+);
+
+-- er:resultantResource [0..*] of a MineralSystem, by reference
+CREATE TABLE mineral_system_resource (
+    id                        TEXT PRIMARY KEY,
+    mineral_system_id         TEXT NOT NULL REFERENCES mineral_system(id),
+    mineral_occurrence_id     TEXT NOT NULL REFERENCES mineral_occurrence(id),
+    resource_href             TEXT NOT NULL,
+    resource_title            TEXT
+);
+CREATE INDEX msr_ms_idx ON mineral_system_resource(mineral_system_id);
+
+-- gsmlb:GeologicEvent (gsmlb:geologicHistory [0..*] of a MineralOccurrence): the age of the host
+-- unit, GA's mineralising events (first, second, third) and metamorphism
+CREATE TABLE geologic_event (
+    id                        TEXT PRIMARY KEY,           -- gml:id
+    mineral_occurrence_id     TEXT NOT NULL REFERENCES mineral_occurrence(id),
+    event_order               INTEGER NOT NULL,           -- 0 host unit, 1-3 GA events, 4 metamorphism
+    event_kind                TEXT NOT NULL,              -- host-unit | mineralisation | metamorphism
+    name                      TEXT NOT NULL,              -- gml:name
+    description               TEXT,                       -- gml:description, from the columns below
+    mineral_system_id         TEXT REFERENCES mineral_system(id),
+    ga_event_no               INTEGER,                    -- GA EVENTNO
+    timing                    TEXT,                       -- GA: Primary | Secondary | Precursor | pre-ore | post-ore
+    contribution              TEXT,                       -- GA: all | present | absent
+    deposit_environment       TEXT,                       -- GA deposit classification of the event
+    deposit_group             TEXT,
+    deposit_type              TEXT,
+    age_ma                    REAL,                       -- GA age and its error (Ma)
+    age_error_ma              REAL,
+    age_type                  TEXT,                       -- direct | inferred
+    age_basis                 TEXT,
+    mineral_dated             TEXT,
+    age_system                TEXT,
+    radiometric_age_type      TEXT,
+    age_instrumentation       TEXT,
+    age_confidence            TEXT,
+    older_bound_ma            REAL,                       -- gsmlb:numericAge/gsmlb:NumericAgeRange (Ma)
+    younger_bound_ma          REAL,
+    older_named_age_uri       TEXT,                       -- gsmlb:olderNamedAge (ICS chart unit)
+    older_named_age_label     TEXT,
+    younger_named_age_uri     TEXT,                       -- gsmlb:youngerNamedAge
+    younger_named_age_label   TEXT,
+    ga_source_uri             TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'ga-harvest'
+);
+CREATE INDEX ge_mo_idx ON geologic_event(mineral_occurrence_id);
+
+-- gsmlb:eventProcess [0..*] of a GeologicEvent (CGI event process, from GA's deposit environment)
+CREATE TABLE event_process (
+    id                        TEXT PRIMARY KEY,
+    geologic_event_id         TEXT NOT NULL REFERENCES geologic_event(id),
+    uri                       TEXT NOT NULL,
+    label                     TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'ga-derived'
+);
+CREATE INDEX ep_ge_idx ON event_process(geologic_event_id);
+
+-- gsmlb:relatedFeature [0..*] -> gsmle:GeologicFeatureRelation: host and igneous units (ASUD) and
+-- geological provinces
+CREATE TABLE geologic_feature_relation (
+    id                        TEXT PRIMARY KEY,           -- gml:id
+    mineral_occurrence_id     TEXT NOT NULL REFERENCES mineral_occurrence(id),
+    relation_order            INTEGER NOT NULL,
+    related_feature_href      TEXT NOT NULL,              -- gsmlb:relatedFeature (ASUD unit or province)
+    related_feature_title     TEXT,
+    relationship_uri          TEXT NOT NULL,              -- gsmle:relationship (test bed term)
+    relationship_label        TEXT,
+    target_role_uri           TEXT,                       -- gsmle:targetRole (test bed term)
+    target_role_label         TEXT,
+    stratno                   INTEGER,                    -- ASUD unit number
+    province_eno              INTEGER,                    -- GA province entity number
+    unit_age                  TEXT,                       -- age GA gives for the unit
+    relative_timing           TEXT,                       -- igneous unit relative to ore (GA)
+    data_origin               TEXT NOT NULL DEFAULT 'ga-harvest'
+);
+CREATE INDEX gfr_mo_idx ON geologic_feature_relation(mineral_occurrence_id);
+
+-- Stratigraphic units the deposits reference (ASUD, stratunit:StratigraphicUnit); not mapped to ERML
+-- features, kept for their ages and lithologies
+CREATE TABLE stratigraphic_unit (
+    stratno                   INTEGER PRIMARY KEY,
+    identifier                TEXT NOT NULL,
+    name                      TEXT NOT NULL,
+    description               TEXT,
+    unit_type                 TEXT,
+    unit_rank                 TEXT,
+    lithology_uri             TEXT,                       -- CGI simple lithology
+    lithology_label           TEXT,
+    geologic_history          TEXT,
+    older_age_ma              REAL,
+    younger_age_ma            REAL,
+    older_named_age_uri       TEXT,                       -- ICS chart unit
+    older_named_age_label     TEXT,
+    younger_named_age_uri     TEXT,
+    younger_named_age_label   TEXT,
+    data_origin               TEXT NOT NULL DEFAULT 'ga-harvest'
+);
 
 -- ===========================================================================
 -- housekeeping

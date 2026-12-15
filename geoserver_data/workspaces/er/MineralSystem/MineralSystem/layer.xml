@@ -1,0 +1,7 @@
+<layer>
+  <name>MineralSystem</name>
+  <id>LayerInfoImpl-er-MineralSystem</id>
+  <type>VECTOR</type>
+  <resource class="featureType"><id>FeatureTypeInfoImpl-er-MineralSystem</id></resource>
+  <enabled>true</enabled>
+</layer>
